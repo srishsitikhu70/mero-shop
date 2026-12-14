@@ -24,9 +24,14 @@ export function StoreNavbar() {
               Shop
             </Link>
             {user && (
-              <Link href="/account" className="hover:text-zinc-900">
-                Account
-              </Link>
+              <>
+                <Link href="/orders" className="hover:text-zinc-900">
+                  Orders
+                </Link>
+                <Link href="/account" className="hover:text-zinc-900">
+                  Account
+                </Link>
+              </>
             )}
             {user?.role === 'ADMIN' && (
               <Link href="/admin" className="inline-flex items-center gap-1 hover:text-zinc-900">
