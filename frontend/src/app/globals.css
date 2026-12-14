@@ -19,17 +19,15 @@ body {
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }
 
-@layer base {
-  input,
-  textarea,
-  select {
-    color: #18181b;
-    background-color: #ffffff;
-  }
+input,
+textarea,
+select {
+  color: #18181b;
+  background-color: #ffffff;
+}
 
-  input::placeholder,
-  textarea::placeholder {
-    color: #71717a;
-    opacity: 1;
-  }
+input::placeholder,
+textarea::placeholder {
+  color: #52525b !important;
+  opacity: 1 !important;
 }
