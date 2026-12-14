@@ -155,6 +155,58 @@ const PRODUCTS: SeedProductInput[] = [
       { sku: 'HL-LP-BRS', name: 'Warm Brass', color: 'Brass', price: '85.00', stock: 2 },
     ],
   },
+  {
+    name: 'USB-C 7-in-1 Multiport Hub',
+    slug: 'usbc-7in1-multiport-hub',
+    description:
+      'Aluminum USB-C hub with 4K HDMI, 100W PD pass-through, SD/TF card slots, and dual USB-A 3.0.',
+    basePrice: '45.00',
+    images: ['https://images.unsplash.com/photo-1625842268584-8f3296236761?w=800&q=80'],
+    categorySlug: 'electronics',
+    variants: [
+      { sku: 'EL-HB-GRY', name: 'Space Gray', color: 'Gray', price: '45.00', stock: 22 },
+      { sku: 'EL-HB-SLV', name: 'Silver', color: 'Silver', price: '45.00', stock: 10 },
+    ],
+  },
+  {
+    name: 'Wireless Charging Pad 15W',
+    slug: 'wireless-charging-pad-15w',
+    description:
+      'Slim fabric-wrapped Qi fast wireless charger with foreign-object detection and braided USB-C cable.',
+    basePrice: '35.00',
+    images: ['https://images.unsplash.com/photo-1615526675159-e248c3021d3f?w=800&q=80'],
+    categorySlug: 'electronics',
+    variants: [
+      { sku: 'EL-WC-BLK', name: 'Charcoal 15W', color: 'Black', price: '35.00', stock: 19 },
+      { sku: 'EL-WC-WHT', name: 'Stone White 15W', color: 'White', price: '35.00', stock: 5 },
+    ],
+  },
+  {
+    name: 'Merino Wool Ribbed Beanie',
+    slug: 'merino-wool-ribbed-beanie',
+    description:
+      'Soft 100% Australian merino wool knit beanie that regulates warmth without itch.',
+    basePrice: '32.00',
+    images: ['https://images.unsplash.com/photo-1576871337632-b9aef4c17ab9?w=800&q=80'],
+    categorySlug: 'apparel',
+    variants: [
+      { sku: 'AP-BN-CHR', name: 'Charcoal', color: 'Charcoal', price: '32.00', stock: 16 },
+      { sku: 'AP-BN-FGR', name: 'Forest Green', color: 'Green', price: '32.00', stock: 8 },
+    ],
+  },
+  {
+    name: 'Insulated Stainless Tumbler',
+    slug: 'insulated-stainless-tumbler',
+    description:
+      'Double-wall vacuum insulated 500ml tumbler that keeps drinks hot for 12h or cold for 24h.',
+    basePrice: '29.00',
+    images: ['https://images.unsplash.com/photo-1602143407151-7111542de6e8?w=800&q=80'],
+    categorySlug: 'home-living',
+    variants: [
+      { sku: 'HL-TM-BLK', name: 'Matte Black 500ml', color: 'Black', price: '29.00', stock: 24 },
+      { sku: 'HL-TM-SAG', name: 'Sage Green 500ml', color: 'Sage', price: '29.00', stock: 12 },
+    ],
+  },
 ];
 
 async function main() {
@@ -168,6 +220,7 @@ async function main() {
     where: { email: adminEmail },
     update: {
       name: adminName,
+      passwordHash,
       role: Role.ADMIN,
       isActive: true,
     },
@@ -176,6 +229,82 @@ async function main() {
       name: adminName,
       passwordHash,
       role: Role.ADMIN,
+      isActive: true,
+    },
+  });
+
+  const staffPasswordHash = await hashPassword('staff1234');
+  const staff = await prisma.user.upsert({
+    where: { email: 'staff@meroshop.com' },
+    update: {
+      name: 'Store Staff',
+      passwordHash: staffPasswordHash,
+      role: Role.STAFF,
+      isActive: true,
+    },
+    create: {
+      email: 'staff@meroshop.com',
+      name: 'Store Staff',
+      passwordHash: staffPasswordHash,
+      role: Role.STAFF,
+      isActive: true,
+    },
+  });
+
+  const customerPasswordHash = await hashPassword('customer1234');
+  const customer = await prisma.user.upsert({
+    where: { email: 'customer@meroshop.com' },
+    update: {
+      name: 'Demo Customer',
+      phone: '+977 9800000001',
+      passwordHash: customerPasswordHash,
+      role: Role.CUSTOMER,
+      isActive: true,
+    },
+    create: {
+      email: 'customer@meroshop.com',
+      name: 'Demo Customer',
+      phone: '+977 9800000001',
+      passwordHash: customerPasswordHash,
+      role: Role.CUSTOMER,
+      isActive: true,
+    },
+  });
+
+  const customerAddrCount = await prisma.address.count({ where: { userId: customer.id } });
+  if (customerAddrCount === 0) {
+    await prisma.address.create({
+      data: {
+        userId: customer.id,
+        label: 'Home',
+        fullName: 'Demo Customer',
+        phone: '+977 9800000001',
+        street: '12 Durbar Marg',
+        city: 'Kathmandu',
+        state: 'Bagmati',
+        postalCode: '44600',
+        country: 'Nepal',
+        isDefault: true,
+      },
+    });
+  }
+
+  const alicePasswordHash = await hashPassword('alice1234');
+  const alice = await prisma.user.upsert({
+    where: { email: 'alice@meroshop.com' },
+    update: {
+      name: 'Alice Sharma',
+      phone: '+977 9800000002',
+      passwordHash: alicePasswordHash,
+      role: Role.CUSTOMER,
+      isActive: true,
+    },
+    create: {
+      email: 'alice@meroshop.com',
+      name: 'Alice Sharma',
+      phone: '+977 9800000002',
+      passwordHash: alicePasswordHash,
+      role: Role.CUSTOMER,
       isActive: true,
     },
   });
@@ -248,7 +377,7 @@ async function main() {
   }
 
   console.log(
-    `Seeded admin (${admin.email}), ${CATEGORIES.length} categories, ${PRODUCTS.length} products, and ${variantCount} variants.`,
+    `Seeded users (${admin.email}, ${staff.email}, ${customer.email}, ${alice.email}), ${CATEGORIES.length} categories, ${PRODUCTS.length} products, and ${variantCount} variants.`,
   );
 }
 
