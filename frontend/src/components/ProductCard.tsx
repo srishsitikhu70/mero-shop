@@ -1,0 +1,48 @@
+import Link from 'next/link';
+import { formatPrice, type Product } from '@/lib/catalog';
+
+export function ProductCard({ product }: { product: Product }) {
+  const totalStock = product.variants.reduce((sum, v) => sum + v.stock, 0);
+  const imageUrl = product.images[0] ?? 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&q=80';
+
+  return (
+    <Link
+      href={`/products/${product.slug}`}
+      className="group flex flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white transition hover:border-zinc-300 hover:shadow-md"
+    >
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-zinc-100">
+        <img
+          src={imageUrl}
+          alt={product.name}
+          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+        />
+        <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-xs font-medium text-zinc-800 backdrop-blur">
+          {product.category.name}
+        </span>
+      </div>
+      <div className="flex flex-1 flex-col justify-between p-4">
+        <div>
+          <h3 className="text-base font-semibold text-zinc-900 group-hover:underline">
+            {product.name}
+          </h3>
+          <p className="mt-1 line-clamp-2 text-sm text-zinc-600">{product.description}</p>
+        </div>
+
+        <div className="mt-4 flex items-center justify-between pt-2">
+          <span className="text-base font-bold text-zinc-900">
+            {formatPrice(product.basePrice)}
+          </span>
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+              totalStock > 0
+                ? 'bg-emerald-50 text-emerald-700'
+                : 'bg-red-50 text-red-700'
+            }`}
+          >
+            {totalStock > 0 ? `${totalStock} in stock` : 'Out of stock'}
+          </span>
+        </div>
+      </div>
+    </Link>
+  );
+}
