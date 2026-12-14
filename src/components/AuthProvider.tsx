@@ -9,9 +9,9 @@ import {
   type ReactNode,
 } from 'react';
 import {
-  clearTokens,
+  clearToken,
   fetchMe,
-  getStoredTokens,
+  getStoredToken,
   loginRequest,
   logoutRequest,
   registerCustomerRequest,
@@ -34,8 +34,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const refreshUser = useCallback(async () => {
-    const { accessToken, refreshToken } = getStoredTokens();
-    if (!accessToken && !refreshToken) {
+    const accessToken = getStoredToken();
+    if (!accessToken) {
       setUser(null);
       setLoading(false);
       return;
@@ -45,7 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const profile = await fetchMe();
       setUser(profile);
     } catch {
-      clearTokens();
+      clearToken();
       setUser(null);
     } finally {
       setLoading(false);
@@ -53,8 +53,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const { accessToken, refreshToken } = getStoredTokens();
-    if (!accessToken && !refreshToken) {
+    const accessToken = getStoredToken();
+    if (!accessToken) {
       queueMicrotask(() => {
         setUser(null);
         setLoading(false);
@@ -67,7 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(profile);
       })
       .catch(() => {
-        clearTokens();
+        clearToken();
         setUser(null);
       })
       .finally(() => {
