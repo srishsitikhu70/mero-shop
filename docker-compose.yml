@@ -29,8 +29,6 @@ services:
     environment:
       NODE_ENV: development
       PORT: 4000
-      CHOKIDAR_USEPOLLING: "true"
-      TSC_WATCHFILE: FixedPollingInterval
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-mero_shop_db}?schema=public
     volumes:
       - ./backend:/app
@@ -51,9 +49,6 @@ services:
     environment:
       NODE_ENV: development
       NEXT_PUBLIC_API_URL: http://localhost:${BACKEND_PORT:-4000}
-      WATCHPACK_POLLING: "true"
-      CHOKIDAR_USEPOLLING: "true"
-    command: pnpm dev --webpack -H 0.0.0.0
     volumes:
       - ./frontend:/app
       - frontend_node_modules:/app/node_modules
