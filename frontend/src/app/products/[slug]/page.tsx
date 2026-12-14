@@ -6,10 +6,14 @@ import { Suspense, useEffect, useState } from 'react';
 import { ArrowLeft, Banknote, CheckCircle2, Minus, Plus, ShoppingBag } from 'lucide-react';
 import { StoreNavbar } from '@/components/StoreNavbar';
 import { fetchProductBySlug, formatPrice, type Product, type ProductVariant } from '@/lib/catalog';
+import { useCartStore } from '@/store/cart';
 
 function ProductDetailContent() {
   const params = useParams<{ slug: string }>();
   const slug = params.slug;
+
+  const addItem = useCartStore((s) => s.addItem);
+  const cartError = useCartStore((s) => s.error);
 
   const [product, setProduct] = useState<Product | null>(null);
   const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(null);
@@ -38,6 +42,23 @@ function ProductDetailContent() {
     setSelectedVariant(variant);
     setQuantity((prev) => Math.max(1, Math.min(prev, variant.stock || 1)));
     setAddedNotice(false);
+  }
+
+  async function handleAddToCart() {
+    if (!product || !selectedVariant || maxStock === 0) return;
+    await addItem({
+      variantId: selectedVariant.id,
+      productId: product.id,
+      productName: product.name,
+      productSlug: product.slug,
+      variantName: selectedVariant.name,
+      sku: selectedVariant.sku,
+      price: Number(selectedVariant.price),
+      stock: selectedVariant.stock,
+      image: product.images[0] ?? null,
+      quantity,
+    });
+    setAddedNotice(true);
   }
 
   return (
@@ -173,13 +194,17 @@ function ProductDetailContent() {
                 <button
                   type="button"
                   disabled={!selectedVariant || maxStock === 0}
-                  onClick={() => setAddedNotice(true)}
+                  onClick={() => void handleAddToCart()}
                   className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-zinc-900 px-6 py-3 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
                 >
                   <ShoppingBag className="h-4 w-4" />
                   {maxStock === 0 ? 'Out of Stock' : 'Add to Cart'}
                 </button>
               </div>
+
+              {cartError && (
+                <p className="mt-3 text-sm font-medium text-red-600">{cartError}</p>
+              )}
 
               {addedNotice && (
                 <p className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700">

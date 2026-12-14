@@ -17,6 +17,7 @@ import {
   registerCustomerRequest,
   type AuthUser,
 } from '@/lib/auth';
+import { useCartStore } from '@/store/cart';
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -65,6 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     fetchMe()
       .then((profile) => {
         setUser(profile);
+        void useCartStore.getState().syncWithServer();
       })
       .catch(() => {
         clearToken();
@@ -78,17 +80,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (email: string, password: string) => {
     const res = await loginRequest(email, password);
     setUser(res.user);
+    await useCartStore.getState().syncWithServer();
     return res.user;
   }, []);
 
   const register = useCallback(async (email: string, password: string, name?: string) => {
     const res = await registerCustomerRequest(email, password, name);
     setUser(res.user);
+    await useCartStore.getState().syncWithServer();
     return res.user;
   }, []);
 
   const logout = useCallback(async () => {
     await logoutRequest();
+    useCartStore.getState().clearLocalCart();
     setUser(null);
   }, []);
 

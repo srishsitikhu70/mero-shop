@@ -1,18 +1,16 @@
 'use client';
 
 import Link from 'next/link';
-import { Package, ShieldCheck, ShoppingBag, User } from 'lucide-react';
+import { ShieldCheck, ShoppingBag, User } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import { getRoleHomePath } from '@/lib/auth';
+import { useCartStore } from '@/store/cart';
 
-export function StoreNavbar({
-  cartCount = 0,
-  onOpenCart,
-}: {
-  cartCount?: number;
-  onOpenCart?: () => void;
-}) {
+export function StoreNavbar() {
   const { user, logout } = useAuth();
+  const items = useCartStore((s) => s.items);
+  const openDrawer = useCartStore((s) => s.openDrawer);
+  const cartCount = items.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
     <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/95 backdrop-blur">
@@ -40,29 +38,19 @@ export function StoreNavbar({
         </div>
 
         <div className="flex items-center gap-3">
-          {onOpenCart ? (
-            <button
-              type="button"
-              onClick={onOpenCart}
-              className="relative inline-flex items-center gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
-            >
-              <ShoppingBag className="h-4 w-4" />
-              <span>Cart</span>
-              {cartCount > 0 && (
-                <span className="rounded-full bg-zinc-900 px-1.5 py-0.5 text-xs font-semibold text-white">
-                  {cartCount}
-                </span>
-              )}
-            </button>
-          ) : (
-            <Link
-              href="/products"
-              className="inline-flex items-center gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
-            >
-              <Package className="h-4 w-4" />
-              <span>Catalog</span>
-            </Link>
-          )}
+          <button
+            type="button"
+            onClick={openDrawer}
+            className="relative inline-flex items-center gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
+          >
+            <ShoppingBag className="h-4 w-4" />
+            <span>Cart</span>
+            {cartCount > 0 && (
+              <span className="rounded-full bg-zinc-900 px-1.5 py-0.5 text-xs font-semibold text-white">
+                {cartCount}
+              </span>
+            )}
+          </button>
 
           {user ? (
             <div className="flex items-center gap-2">
