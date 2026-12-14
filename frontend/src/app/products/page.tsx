@@ -5,6 +5,9 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Search } from 'lucide-react';
 import { ProductCard } from '@/components/ProductCard';
 import { StoreNavbar } from '@/components/StoreNavbar';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import {
   fetchCategories,
   fetchProducts,
@@ -115,21 +118,16 @@ function CatalogContent() {
 
           <form onSubmit={handleSearchSubmit} className="flex w-full gap-2 md:w-auto">
             <div className="relative flex-1 md:w-72">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-zinc-400" />
-              <input
+              <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-zinc-400" />
+              <Input
                 type="search"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search products..."
-                className="w-full rounded-lg border border-zinc-300 bg-white py-2 pl-9 pr-3 text-sm text-zinc-900 outline-none focus:border-zinc-900"
+                className="pl-9"
               />
             </div>
-            <button
-              type="submit"
-              className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800"
-            >
-              Search
-            </button>
+            <Button type="submit">Search</Button>
           </form>
         </div>
 
@@ -162,15 +160,14 @@ function CatalogContent() {
             ))}
           </div>
 
-          <select
+          <Select
             value={sort}
             onChange={(e) => handleSortChange(e.target.value as ProductSort)}
-            className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-800 outline-none focus:border-zinc-900"
           >
             <option value="newest">Newest</option>
             <option value="price_asc">Price: Low to High</option>
             <option value="price_desc">Price: High to Low</option>
-          </select>
+          </Select>
         </div>
 
         {loading ? (

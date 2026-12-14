@@ -6,6 +6,10 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Banknote, CheckCircle2, MapPin } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import { StoreNavbar } from '@/components/StoreNavbar';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { listAddresses, type Address } from '@/lib/auth';
 import { formatPrice } from '@/lib/catalog';
 import { checkoutOrder } from '@/lib/orders';
@@ -160,67 +164,61 @@ export default function CheckoutPage() {
 
                 {selectedAddressId === 'new' && (
                   <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <input
+                    <Input
                       type="text"
                       required
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       placeholder="Recipient full name"
-                      className="rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-900"
                     />
-                    <input
+                    <Input
                       type="tel"
                       required
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="Phone number"
-                      className="rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-900"
                     />
-                    <input
+                    <Input
                       type="text"
                       required
                       value={street}
                       onChange={(e) => setStreet(e.target.value)}
                       placeholder="Street address"
-                      className="rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-900 sm:col-span-2"
+                      className="sm:col-span-2"
                     />
-                    <input
+                    <Input
                       type="text"
                       required
                       value={city}
                       onChange={(e) => setCity(e.target.value)}
                       placeholder="City"
-                      className="rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-900"
                     />
-                    <input
+                    <Input
                       type="text"
                       required
                       value={state}
                       onChange={(e) => setState(e.target.value)}
                       placeholder="State / Province"
-                      className="rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-900"
                     />
-                    <input
+                    <Input
                       type="text"
                       required
                       value={postalCode}
                       onChange={(e) => setPostalCode(e.target.value)}
                       placeholder="Postal code"
-                      className="rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-900"
                     />
                   </div>
                 )}
 
-                <div className="mt-4">
-                  <label className="block text-xs font-medium uppercase tracking-wide text-zinc-500">
+                <div className="mt-4 space-y-1.5">
+                  <Label className="text-xs uppercase tracking-wide text-zinc-500">
                     Delivery Notes (optional)
-                  </label>
-                  <textarea
+                  </Label>
+                  <Textarea
                     rows={2}
                     value={deliveryNotes}
                     onChange={(e) => setDeliveryNotes(e.target.value)}
                     placeholder="Landmark, preferred delivery time, or gate code..."
-                    className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-900"
                   />
                 </div>
               </section>
@@ -274,13 +272,10 @@ export default function CheckoutPage() {
                 </div>
               </div>
 
-              <button
-                type="submit"
-                disabled={submitting}
-                className="mt-6 w-full rounded-xl bg-zinc-900 px-5 py-3 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-60"
-              >
+              <Button type="submit" disabled={submitting} size="lg" className="mt-6 w-full">
+                <Banknote className="h-4 w-4" />
                 {submitting ? 'Placing COD Order...' : 'Place COD Order'}
-              </button>
+              </Button>
             </aside>
           </form>
         )}

@@ -1,10 +1,12 @@
 {
-  "name": "x-commerce",
-  "private": true,
+  "name": "mero-shop",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
   "scripts": {
-    "build:backend": "pnpm --filter mero-shop build",
-    "build:frontend": "pnpm --filter frontend build",
-    "dev:backend": "pnpm --filter mero-shop start:dev",
-    "dev:frontend": "pnpm --filter frontend dev"
-  }
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
 }
