@@ -1,6 +1,31 @@
-.DS_Store
+# Dependencies
 node_modules/
+.pnpm-store/
+
+# Environment
 .env
-.env.local
-dist/
+.env.*
+!.env.example
+
+# Builds
 .next/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Runtime
+*.log
+core
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.idea/
+.vscode/
+
+# Temporary
+.tmp/
+temp/

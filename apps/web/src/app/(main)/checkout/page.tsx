@@ -1,0 +1,368 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useForm } from 'react-hook-form';
+import { Banknote, CheckCircle2, MapPin } from 'lucide-react';
+import { useAuth } from '@/components/AuthProvider';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { listAddresses } from '@/lib/auth';
+import { formatPrice } from '@/lib/catalog';
+import { checkoutOrder, guestCheckoutOrder, type Order } from '@/lib/orders';
+import { useCartStore } from '@/store/cart';
+
+interface CheckoutFormValues {
+  fullName: string;
+  phone: string;
+  street: string;
+  city: string;
+  state: string;
+  postalCode: string;
+  deliveryNotes: string;
+}
+
+export default function CheckoutPage() {
+  const { user, loading: authLoading } = useAuth();
+  const router = useRouter();
+  const { items, clearLocalCart } = useCartStore();
+
+  const [selectedAddressOverride, setSelectedAddressOverride] = useState<number | 'new' | null>(null);
+  const [guestOrder, setGuestOrder] = useState<Order | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const {
+    register,
+    handleSubmit,
+    formState: { isSubmitting },
+  } = useForm<CheckoutFormValues>({
+    defaultValues: {
+      fullName: '',
+      phone: '',
+      street: '',
+      city: '',
+      state: '',
+      postalCode: '',
+      deliveryNotes: '',
+    },
+  });
+
+  const addressesQuery = useQuery({
+    queryKey: ['addresses'],
+    queryFn: listAddresses,
+    enabled: Boolean(user),
+  });
+
+  const addresses = addressesQuery.data ?? [];
+  const defaultAddress = addresses.find((a) => a.isDefault) ?? addresses[0];
+  const selectedAddressId: number | 'new' = user
+    ? selectedAddressOverride ?? defaultAddress?.id ?? 'new'
+    : 'new';
+  const setSelectedAddressId = setSelectedAddressOverride;
+
+  const subtotal = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
+  const shippingFee = subtotal >= 100 || subtotal === 0 ? 0 : 5;
+  const total = subtotal + shippingFee;
+
+  async function onSubmit(values: CheckoutFormValues) {
+    if (items.length === 0) return;
+
+    setError(null);
+    try {
+      const shippingAddressPayload = {
+        fullName: values.fullName,
+        phone: values.phone,
+        street: values.street,
+        city: values.city,
+        state: values.state,
+        postalCode: values.postalCode,
+        country: 'Nepal',
+      };
+
+      if (!user) {
+        const order = await guestCheckoutOrder({
+          items: items.map((item) => ({
+            variantId: item.variantId,
+            quantity: item.quantity,
+          })),
+          shippingAddress: shippingAddressPayload,
+          deliveryNotes: values.deliveryNotes.trim() || undefined,
+          paymentMethod: 'COD',
+        });
+        clearLocalCart();
+        setGuestOrder(order);
+        return;
+      }
+
+      const order = await checkoutOrder({
+        addressId: selectedAddressId !== 'new' ? selectedAddressId : undefined,
+        shippingAddress: selectedAddressId === 'new' ? shippingAddressPayload : undefined,
+        deliveryNotes: values.deliveryNotes.trim() || undefined,
+        paymentMethod: 'COD',
+      });
+      clearLocalCart();
+      router.replace(`/orders/${order.id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Checkout failed');
+    }
+  }
+
+  return (
+    <div className="bg-zinc-50">
+
+      <main className="mx-auto max-w-5xl px-6 py-8">
+        <h1 className="text-3xl font-bold tracking-tight text-zinc-900">Checkout</h1>
+
+        {!authLoading && !user && !guestOrder && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm text-zinc-600">
+            <span>
+              Checking out as a <strong className="text-zinc-900">guest</strong>. Fill in your
+              name and delivery address below.
+            </span>
+            <Link href="/login" className="font-medium text-zinc-900 hover:underline">
+              Sign in to use saved addresses &rarr;
+            </Link>
+          </div>
+        )}
+
+        {error && (
+          <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {error}
+          </div>
+        )}
+
+        {guestOrder ? (
+          <div className="mt-8 space-y-6 rounded-2xl border border-zinc-200 bg-white p-8">
+            <div className="flex items-start gap-3 border-b border-zinc-100 pb-6">
+              <CheckCircle2 className="mt-0.5 h-7 w-7 text-emerald-600" />
+              <div>
+                <h2 className="text-2xl font-bold text-zinc-900">
+                  Order {guestOrder.orderNumber} Confirmed
+                </h2>
+                <p className="mt-1 text-sm text-zinc-600">
+                  Status: <span className="font-semibold text-zinc-900">{guestOrder.orderStatus}</span>{' '}
+                  · Payment:{' '}
+                  <span className="font-semibold text-zinc-900">
+                    {guestOrder.paymentMethod} ({guestOrder.paymentStatus})
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                  Shipping Address
+                </h3>
+                <p className="mt-2 text-sm text-zinc-700">
+                  {guestOrder.shippingAddress.fullName}
+                  <br />
+                  {guestOrder.shippingAddress.street}
+                  <br />
+                  {guestOrder.shippingAddress.city}, {guestOrder.shippingAddress.state}{' '}
+                  {guestOrder.shippingAddress.postalCode}
+                  <br />
+                  Phone: {guestOrder.shippingAddress.phone}
+                </p>
+              </div>
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                  Order Total
+                </h3>
+                <p className="mt-2 text-2xl font-bold text-zinc-900">
+                  {formatPrice(guestOrder.total)}
+                </p>
+                <p className="mt-1 text-xs text-zinc-500">
+                  Save your order number ({guestOrder.orderNumber}) for delivery reference.
+                </p>
+              </div>
+            </div>
+
+            <div className="border-t border-zinc-100 pt-4">
+              <Link
+                href="/products"
+                className="inline-block rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800"
+              >
+                Continue shopping
+              </Link>
+            </div>
+          </div>
+        ) : items.length === 0 ? (
+          <div className="mt-8 rounded-2xl border border-zinc-200 bg-white p-10 text-center">
+            <p className="text-base font-medium text-zinc-900">Your cart is empty</p>
+            <Link
+              href="/products"
+              className="mt-4 inline-block rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white"
+            >
+              Browse catalog
+            </Link>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit(onSubmit)} className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-3">
+            <div className="space-y-6 lg:col-span-2">
+              <section className="rounded-2xl border border-zinc-200 bg-white p-6">
+                <div className="flex items-center gap-2">
+                  <MapPin className="h-5 w-5 text-zinc-700" />
+                  <h2 className="text-lg font-semibold text-zinc-900">Shipping Address</h2>
+                </div>
+
+                {addresses.length > 0 && (
+                  <div className="mt-4 space-y-2">
+                    {addresses.map((addr) => (
+                      <label
+                        key={addr.id}
+                        className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 ${
+                          selectedAddressId === addr.id
+                            ? 'border-zinc-900 bg-zinc-50'
+                            : 'border-zinc-200'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="addressId"
+                          checked={selectedAddressId === addr.id}
+                          onChange={() => setSelectedAddressId(addr.id)}
+                          className="mt-1"
+                        />
+                        <div className="text-sm">
+                          <p className="font-semibold text-zinc-900">
+                            {addr.label} — {addr.fullName}
+                          </p>
+                          <p className="text-zinc-600">
+                            {addr.street}, {addr.city}, {addr.state} {addr.postalCode} ·{' '}
+                            {addr.phone}
+                          </p>
+                        </div>
+                      </label>
+                    ))}
+
+                    <label
+                      className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 text-sm font-medium ${
+                        selectedAddressId === 'new'
+                          ? 'border-zinc-900 bg-zinc-50'
+                          : 'border-zinc-200'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="addressId"
+                        checked={selectedAddressId === 'new'}
+                        onChange={() => setSelectedAddressId('new')}
+                      />
+                      <span>Use a different shipping address</span>
+                    </label>
+                  </div>
+                )}
+
+                {selectedAddressId === 'new' && (
+                  <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <Input
+                      type="text"
+                      placeholder="Recipient full name"
+                      {...register('fullName', { required: selectedAddressId === 'new' })}
+                    />
+                    <Input
+                      type="tel"
+                      placeholder="Phone number"
+                      {...register('phone', { required: selectedAddressId === 'new' })}
+                    />
+                    <Input
+                      type="text"
+                      placeholder="Street address"
+                      className="sm:col-span-2"
+                      {...register('street', { required: selectedAddressId === 'new' })}
+                    />
+                    <Input
+                      type="text"
+                      placeholder="City"
+                      {...register('city', { required: selectedAddressId === 'new' })}
+                    />
+                    <Input
+                      type="text"
+                      placeholder="State / Province"
+                      {...register('state', { required: selectedAddressId === 'new' })}
+                    />
+                    <Input
+                      type="text"
+                      placeholder="Postal code"
+                      {...register('postalCode', { required: selectedAddressId === 'new' })}
+                    />
+                  </div>
+                )}
+
+                <div className="mt-4 space-y-1.5">
+                  <Label className="text-xs uppercase tracking-wide text-zinc-500">
+                    Delivery Notes (optional)
+                  </Label>
+                  <Textarea
+                    rows={2}
+                    placeholder="Landmark, preferred delivery time, or gate code..."
+                    {...register('deliveryNotes')}
+                  />
+                </div>
+              </section>
+
+              <section className="rounded-2xl border-2 border-emerald-600 bg-emerald-50/40 p-6">
+                <div className="flex items-start justify-between">
+                  <div className="flex items-start gap-3">
+                    <Banknote className="mt-0.5 h-6 w-6 text-emerald-700" />
+                    <div>
+                      <h2 className="text-base font-semibold text-zinc-900">
+                        Cash on Delivery (COD)
+                      </h2>
+                      <p className="mt-1 text-sm text-zinc-600">
+                        Pay in cash directly to the courier upon delivery. No online card or
+                        prepayment required.
+                      </p>
+                    </div>
+                  </div>
+                  <CheckCircle2 className="h-5 w-5 text-emerald-700" />
+                </div>
+              </section>
+            </div>
+
+            <aside className="h-fit rounded-2xl border border-zinc-200 bg-white p-6">
+              <h2 className="text-lg font-semibold text-zinc-900">Order Summary</h2>
+              <ul className="mt-4 divide-y divide-zinc-100 text-sm">
+                {items.map((item) => (
+                  <li key={item.variantId} className="flex justify-between py-2.5">
+                    <span className="text-zinc-700">
+                      {item.quantity} × {item.productName} ({item.variantName})
+                    </span>
+                    <span className="font-medium text-zinc-900">
+                      {formatPrice(item.price * item.quantity)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="mt-4 space-y-2 border-t border-zinc-100 pt-4 text-sm">
+                <div className="flex justify-between text-zinc-600">
+                  <span>Subtotal</span>
+                  <span>{formatPrice(subtotal)}</span>
+                </div>
+                <div className="flex justify-between text-zinc-600">
+                  <span>Shipping</span>
+                  <span>{shippingFee === 0 ? 'Free' : formatPrice(shippingFee)}</span>
+                </div>
+                <div className="flex justify-between border-t border-zinc-100 pt-2 text-base font-bold text-zinc-900">
+                  <span>Total (COD)</span>
+                  <span>{formatPrice(total)}</span>
+                </div>
+              </div>
+
+              <Button type="submit" disabled={isSubmitting} size="lg" className="mt-6 w-full">
+                <Banknote className="h-4 w-4" />
+                {isSubmitting ? 'Placing COD Order...' : 'Place COD Order'}
+              </Button>
+            </aside>
+          </form>
+        )}
+      </main>
+    </div>
+  );
+}

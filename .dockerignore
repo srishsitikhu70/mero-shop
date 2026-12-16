@@ -1,0 +1,10 @@
+**/node_modules
+**/.next
+**/dist
+.git
+.pnpm-store
+**/coverage
+*.log
+.DS_Store
+**/core
+**/core.*
