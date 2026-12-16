@@ -1,0 +1,197 @@
+'use client';
+
+import Link from 'next/link';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useForm } from 'react-hook-form';
+import { CheckCircle2, Mail, MapPin, MessageSquare, Phone } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
+import { fetchProducts } from '@/lib/catalog';
+
+interface ContactFormValues {
+  name: string;
+  email: string;
+  productSlug: string;
+  subject: string;
+  message: string;
+}
+
+export default function ContactPage() {
+  const [submitted, setSubmitted] = useState<ContactFormValues | null>(null);
+
+  const productsQuery = useQuery({
+    queryKey: ['products', { limit: 50 }],
+    queryFn: () => fetchProducts({ limit: 50 }),
+  });
+
+  const products = productsQuery.data?.items ?? [];
+
+  const form = useForm<ContactFormValues>({
+    defaultValues: {
+      name: '',
+      email: '',
+      productSlug: '',
+      subject: '',
+      message: '',
+    },
+  });
+
+  function onSubmit(values: ContactFormValues) {
+    setSubmitted(values);
+    form.reset();
+  }
+
+  return (
+    <div className="bg-zinc-50">
+      <main className="mx-auto max-w-5xl px-6 py-12">
+        <div className="max-w-2xl">
+          <h1 className="text-3xl font-bold tracking-tight text-zinc-900">
+            Contact Us About Products
+          </h1>
+          <p className="mt-2 text-sm text-zinc-600">
+            Have questions about product specs, sizing, stock availability, or Cash on Delivery?
+            Send us an inquiry and our team will get back to you.
+          </p>
+        </div>
+
+        <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-3">
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-zinc-200 bg-white p-5">
+              <div className="flex items-center gap-3">
+                <Mail className="h-5 w-5 text-zinc-700" />
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                    Email Support
+                  </p>
+                  <p className="text-sm font-medium text-zinc-900">support@meroshop.com</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-zinc-200 bg-white p-5">
+              <div className="flex items-center gap-3">
+                <Phone className="h-5 w-5 text-zinc-700" />
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                    Phone / WhatsApp
+                  </p>
+                  <p className="text-sm font-medium text-zinc-900">+977 980-0000000</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-zinc-200 bg-white p-5">
+              <div className="flex items-center gap-3">
+                <MapPin className="h-5 w-5 text-zinc-700" />
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                    Store Location
+                  </p>
+                  <p className="text-sm font-medium text-zinc-900">Kathmandu, Nepal</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-zinc-200 bg-white p-6 lg:col-span-2">
+            {submitted ? (
+              <div className="space-y-4 py-6 text-center">
+                <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" />
+                <h2 className="text-xl font-semibold text-zinc-900">Inquiry Received</h2>
+                <p className="mx-auto max-w-md text-sm text-zinc-600">
+                  Thank you, <span className="font-medium text-zinc-900">{submitted.name}</span>.
+                  We have received your product question and will reply to{' '}
+                  <span className="font-medium text-zinc-900">{submitted.email}</span> shortly.
+                </p>
+                <div className="flex justify-center gap-3 pt-2">
+                  <Button type="button" variant="outline" onClick={() => setSubmitted(null)}>
+                    Send Another Message
+                  </Button>
+                  <Link
+                    href="/products"
+                    className="inline-flex items-center rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800"
+                  >
+                    Browse Products
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                <div className="flex items-center gap-2 border-b border-zinc-100 pb-3">
+                  <MessageSquare className="h-5 w-5 text-zinc-700" />
+                  <h2 className="text-base font-semibold text-zinc-900">Product Inquiry Form</h2>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="contact-name">Your Name</Label>
+                    <Input
+                      id="contact-name"
+                      type="text"
+                      placeholder="Full name"
+                      {...form.register('name', { required: true })}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="contact-email">Email Address</Label>
+                    <Input
+                      id="contact-email"
+                      type="email"
+                      placeholder="you@example.com"
+                      {...form.register('email', { required: true })}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="contact-product">Product (optional)</Label>
+                    <Select
+                      id="contact-product"
+                      className="w-full"
+                      {...form.register('productSlug')}
+                    >
+                      <option value="">General product question</option>
+                      {products.map((p) => (
+                        <option key={p.id} value={p.slug}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="contact-subject">Subject</Label>
+                    <Input
+                      id="contact-subject"
+                      type="text"
+                      placeholder="e.g. Sizing, warranty, bulk order"
+                      {...form.register('subject', { required: true })}
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="contact-message">Message</Label>
+                  <Textarea
+                    id="contact-message"
+                    rows={4}
+                    placeholder="Ask us anything about the product..."
+                    {...form.register('message', { required: true })}
+                  />
+                </div>
+
+                <Button type="submit" size="lg" className="w-full sm:w-auto">
+                  Send Inquiry
+                </Button>
+              </form>
+            )}
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}

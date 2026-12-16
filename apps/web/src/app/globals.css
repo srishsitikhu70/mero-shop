@@ -1,0 +1,99 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --background: #fafafa;
+  --foreground: #18181b;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #09090b;
+  --foreground: #fafafa;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+html,
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+}
+
+input,
+textarea,
+select {
+  color: #18181b;
+  background-color: #ffffff;
+}
+
+.dark input,
+.dark textarea,
+.dark select {
+  color-scheme: dark;
+  color: #fafafa;
+  background-color: #18181b;
+  border-color: #27272a;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #52525b;
+  opacity: 1;
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #a1a1aa;
+}
+
+/* Global dark-mode surface & text mappings for existing zinc utility classes */
+.dark .bg-white {
+  background-color: #18181b !important;
+}
+.dark .bg-white\/95 {
+  background-color: rgba(24, 24, 27, 0.95) !important;
+}
+.dark .bg-white\/90 {
+  background-color: rgba(24, 24, 27, 0.9) !important;
+}
+.dark .bg-zinc-50,
+.dark .bg-zinc-50\/70,
+.dark .bg-zinc-50\/60 {
+  background-color: #09090b !important;
+}
+.dark .bg-zinc-100 {
+  background-color: #27272a !important;
+}
+.dark .border-zinc-200,
+.dark .border-zinc-100,
+.dark .border-zinc-300 {
+  border-color: #27272a !important;
+}
+.dark .divide-zinc-100 > :not(:last-child) {
+  border-color: #27272a !important;
+}
+.dark .text-zinc-900 {
+  color: #fafafa !important;
+}
+.dark .text-zinc-800 {
+  color: #e4e4e7 !important;
+}
+.dark .text-zinc-700 {
+  color: #d4d4d8 !important;
+}
+.dark .text-zinc-600,
+.dark .text-zinc-500 {
+  color: #a1a1aa !important;
+}
+.dark .hover\:bg-zinc-50:hover,
+.dark .hover\:bg-zinc-100:hover {
+  background-color: #27272a !important;
+}
