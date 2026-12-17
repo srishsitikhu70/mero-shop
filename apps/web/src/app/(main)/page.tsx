@@ -83,7 +83,6 @@ export default function HomePage() {
 
   const activeSlideIndex =
     featuredProducts.length > 0 ? slideIndex % featuredProducts.length : 0;
-  const activeFeatured = featuredProducts[activeSlideIndex] ?? null;
   const countdown = formatCountdown(secondsLeft);
 
   return (
@@ -91,44 +90,56 @@ export default function HomePage() {
       {/* Top Auto-Sliding Featured Ads Banner */}
       <section className="border-b border-zinc-200 bg-zinc-900 text-white">
         <div className="relative mx-auto max-w-6xl px-6 py-10">
-          {activeFeatured ? (
-            <div className="grid grid-cols-1 items-center gap-8 md:grid-cols-2">
-              <div className="space-y-4">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 px-3 py-1 text-xs font-semibold text-amber-300">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Featured Spotlight · {activeFeatured.category.name}
-                </span>
-                <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
-                  {activeFeatured.name}
-                </h2>
-                <p className="line-clamp-2 text-sm text-zinc-300">
-                  {activeFeatured.description}
-                </p>
-                <div className="flex flex-wrap items-center gap-4 pt-2">
-                  <span className="text-2xl font-bold text-white">
-                    {formatPrice(activeFeatured.basePrice)}
-                  </span>
-                  <Link
-                    href={`/products/${activeFeatured.slug}`}
-                    className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-zinc-900 hover:bg-zinc-200"
+          {featuredProducts.length > 0 ? (
+            <div className="overflow-hidden">
+              <div
+                className="flex transition-transform duration-700 ease-in-out"
+                style={{ transform: `translateX(-${activeSlideIndex * 100}%)` }}
+              >
+                {featuredProducts.map((featuredItem) => (
+                  <div
+                    key={featuredItem.id}
+                    className="grid w-full shrink-0 grid-cols-1 items-center gap-8 md:grid-cols-2"
                   >
-                    Shop Featured
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </div>
-              </div>
+                    <div className="space-y-4">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 px-3 py-1 text-xs font-semibold text-amber-300">
+                        <Sparkles className="h-3.5 w-3.5" />
+                        Featured Spotlight · {featuredItem.category.name}
+                      </span>
+                      <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
+                        {featuredItem.name}
+                      </h2>
+                      <p className="line-clamp-2 text-sm text-zinc-300">
+                        {featuredItem.description}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-4 pt-2">
+                        <span className="text-2xl font-bold text-white">
+                          {formatPrice(featuredItem.basePrice)}
+                        </span>
+                        <Link
+                          href={`/products/${featuredItem.slug}`}
+                          className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-zinc-900 hover:bg-zinc-200"
+                        >
+                          Shop Featured
+                          <ArrowRight className="h-4 w-4" />
+                        </Link>
+                      </div>
+                    </div>
 
-              <div className="relative mx-auto aspect-[16/10] w-full max-w-md overflow-hidden rounded-2xl border border-zinc-700 bg-zinc-800">
-                <Image
-                  src={
-                    activeFeatured.images[0] ??
-                    'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&q=80'
-                  }
-                  alt={activeFeatured.name}
-                  fill
-                  sizes="(max-width: 768px) 100vw, 448px"
-                  className="object-cover"
-                />
+                    <div className="relative mx-auto aspect-[16/10] w-full max-w-md overflow-hidden rounded-2xl border border-zinc-700 bg-zinc-800">
+                      <Image
+                        src={
+                          featuredItem.images[0] ??
+                          'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&q=80'
+                        }
+                        alt={featuredItem.name}
+                        fill
+                        sizes="(max-width: 768px) 100vw, 448px"
+                        className="object-cover"
+                      />
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           ) : (
