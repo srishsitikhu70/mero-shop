@@ -24,11 +24,13 @@ export interface ShippingAddressJson {
   country?: string;
 }
 
+export type PaymentMethodOption = 'COD' | 'PAYBRIDGE';
+
 export interface Order {
   id: number;
   orderNumber: string;
   userId: number | null;
-  paymentMethod: 'COD';
+  paymentMethod: PaymentMethodOption;
   paymentStatus: PaymentStatus;
   orderStatus: OrderStatus;
   subtotal: string | number;
@@ -36,6 +38,8 @@ export interface Order {
   total: string | number;
   shippingAddress: ShippingAddressJson;
   deliveryNotes: string | null;
+  paymentSessionId?: string | null;
+  checkoutUrl?: string;
   items: OrderItem[];
   createdAt: string;
   updatedAt: string;
@@ -45,7 +49,7 @@ export async function checkoutOrder(payload: {
   addressId?: number;
   shippingAddress?: ShippingAddressJson;
   deliveryNotes?: string;
-  paymentMethod: 'COD';
+  paymentMethod: PaymentMethodOption;
 }): Promise<Order> {
   const { data } = await api.post<Order>('/orders/checkout', payload);
   return data;
@@ -55,9 +59,17 @@ export async function guestCheckoutOrder(payload: {
   items: Array<{ variantId: number; quantity: number }>;
   shippingAddress: ShippingAddressJson;
   deliveryNotes?: string;
-  paymentMethod: 'COD';
+  paymentMethod: PaymentMethodOption;
 }): Promise<Order> {
   const { data } = await api.post<Order>('/orders/guest-checkout', payload);
+  return data;
+}
+
+export async function verifyPayBridgeOrder(payload: {
+  orderId: number;
+  sessionId?: string;
+}): Promise<Order> {
+  const { data } = await api.post<Order>('/orders/paybridge/verify', payload);
   return data;
 }
 

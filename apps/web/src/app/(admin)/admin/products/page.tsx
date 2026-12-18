@@ -3,8 +3,9 @@
 import Image from 'next/image';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useFieldArray, useForm } from 'react-hook-form';
+import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { Eye, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { FormatCurrency } from '@/components/FormatCurrency';
 import { ImageUploadField } from '@/components/ImageUploadField';
 import { Badge } from '@/components/ui/badge';
@@ -30,7 +31,7 @@ import {
   updateAdminProduct,
   updateAdminVariantStock,
 } from '@/lib/admin';
-import { fetchCategories, type Category, type Product } from '@/lib/catalog';
+import { fetchCategories, type Product } from '@/lib/catalog';
 
 interface ProductVariantInput {
   sku: string;
@@ -117,6 +118,10 @@ export default function AdminProductsPage() {
       stock: '10',
     },
   });
+
+  const productImage = useWatch({ control: productForm.control, name: 'image' }) ?? '';
+  const editProductImage = useWatch({ control: editForm.control, name: 'image' }) ?? '';
+  const variantImage = useWatch({ control: variantForm.control, name: 'imageUrl' }) ?? '';
 
   const productsQuery = useQuery({
     queryKey: ['admin', 'products'],
@@ -464,7 +469,7 @@ export default function AdminProductsPage() {
               id="prod-image"
               label="Product Image (optional)"
               folder="products"
-              value={productForm.watch('image') ?? ''}
+              value={productImage}
               onChange={(url) => productForm.setValue('image', url, { shouldDirty: true })}
             />
 
@@ -709,7 +714,7 @@ export default function AdminProductsPage() {
               id="edit-prod-image"
               label="Product Image (optional)"
               folder="products"
-              value={editForm.watch('image') ?? ''}
+              value={editProductImage}
               onChange={(url) => editForm.setValue('image', url, { shouldDirty: true })}
             />
 
@@ -740,36 +745,24 @@ export default function AdminProductsPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog
+      <ConfirmDialog
         open={deletingProduct !== null}
         onOpenChange={(open) => {
           if (!open) setDeletingProduct(null);
         }}
-      >
-        <DialogContent onClose={() => setDeletingProduct(null)}>
-          <DialogHeader>
-            <DialogTitle>Delete Product</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to delete{' '}
-              <span className="font-semibold text-zinc-900">{deletingProduct?.name}</span>? This
-              action cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setDeletingProduct(null)}>
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={deleting}
-              onClick={() => void handleConfirmDelete()}
-            >
-              {deleting ? 'Deleting...' : 'Delete Product'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        title="Delete Product"
+        description={
+          <>
+            Are you sure you want to delete{' '}
+            <span className="font-semibold text-zinc-900">{deletingProduct?.name}</span>? This
+            action cannot be undone.
+          </>
+        }
+        confirmLabel="Delete Product"
+        loadingLabel="Deleting..."
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+      />
 
       <Dialog
         open={draftVariantModalOpen || variantTargetProduct !== null}
@@ -860,7 +853,7 @@ export default function AdminProductsPage() {
               id="var-image"
               label="Variant Image (optional)"
               folder="products"
-              value={variantForm.watch('imageUrl') ?? ''}
+              value={variantImage}
               onChange={(url) => variantForm.setValue('imageUrl', url, { shouldDirty: true })}
             />
 

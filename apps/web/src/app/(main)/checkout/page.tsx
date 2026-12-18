@@ -1,11 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
-import { Banknote, CheckCircle2, MapPin } from 'lucide-react';
+import { Banknote, CheckCircle2, CreditCard, MapPin } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,7 +13,12 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { listAddresses } from '@/lib/auth';
 import { formatPrice } from '@/lib/catalog';
-import { checkoutOrder, guestCheckoutOrder, type Order } from '@/lib/orders';
+import {
+  checkoutOrder,
+  guestCheckoutOrder,
+  type Order,
+  type PaymentMethodOption,
+} from '@/lib/orders';
 import { useCartStore } from '@/store/cart';
 
 interface CheckoutFormValues {
@@ -27,13 +32,30 @@ interface CheckoutFormValues {
 }
 
 export default function CheckoutPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-5xl px-6 py-12 text-sm text-zinc-500">
+          Loading checkout...
+        </div>
+      }
+    >
+      <CheckoutContent />
+    </Suspense>
+  );
+}
+
+function CheckoutContent() {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { items, clearLocalCart } = useCartStore();
 
   const [selectedAddressOverride, setSelectedAddressOverride] = useState<number | 'new' | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodOption>('COD');
   const [guestOrder, setGuestOrder] = useState<Order | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const wasCancelled = searchParams.get('cancelled') === '1';
 
   const {
     register,
@@ -91,9 +113,13 @@ export default function CheckoutPage() {
           })),
           shippingAddress: shippingAddressPayload,
           deliveryNotes: values.deliveryNotes.trim() || undefined,
-          paymentMethod: 'COD',
+          paymentMethod,
         });
         clearLocalCart();
+        if (paymentMethod === 'PAYBRIDGE' && order.checkoutUrl) {
+          window.location.assign(order.checkoutUrl);
+          return;
+        }
         setGuestOrder(order);
         return;
       }
@@ -102,9 +128,13 @@ export default function CheckoutPage() {
         addressId: selectedAddressId !== 'new' ? selectedAddressId : undefined,
         shippingAddress: selectedAddressId === 'new' ? shippingAddressPayload : undefined,
         deliveryNotes: values.deliveryNotes.trim() || undefined,
-        paymentMethod: 'COD',
+        paymentMethod,
       });
       clearLocalCart();
+      if (paymentMethod === 'PAYBRIDGE' && order.checkoutUrl) {
+        window.location.assign(order.checkoutUrl);
+        return;
+      }
       router.replace(`/orders/${order.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Checkout failed');
@@ -116,6 +146,12 @@ export default function CheckoutPage() {
 
       <main className="mx-auto max-w-5xl px-6 py-8">
         <h1 className="text-3xl font-bold tracking-tight text-zinc-900">Checkout</h1>
+
+        {wasCancelled && (
+          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            PayBridge payment was cancelled. You can try again or choose Cash on Delivery.
+          </div>
+        )}
 
         {!authLoading && !user && !guestOrder && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm text-zinc-600">
@@ -262,33 +298,33 @@ export default function CheckoutPage() {
                   <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <Input
                       type="text"
-                      placeholder="Recipient full name"
+                      placeholder="Enter your full name"
                       {...register('fullName', { required: selectedAddressId === 'new' })}
                     />
                     <Input
                       type="tel"
-                      placeholder="Phone number"
+                      placeholder="Enter your phone number"
                       {...register('phone', { required: selectedAddressId === 'new' })}
                     />
                     <Input
                       type="text"
-                      placeholder="Street address"
+                      placeholder="Enter your street address"
                       className="sm:col-span-2"
                       {...register('street', { required: selectedAddressId === 'new' })}
                     />
                     <Input
                       type="text"
-                      placeholder="City"
+                      placeholder="Enter your city"
                       {...register('city', { required: selectedAddressId === 'new' })}
                     />
                     <Input
                       type="text"
-                      placeholder="State / Province"
+                      placeholder="Enter your state / province"
                       {...register('state', { required: selectedAddressId === 'new' })}
                     />
                     <Input
                       type="text"
-                      placeholder="Postal code"
+                      placeholder="Enter your postal code"
                       {...register('postalCode', { required: selectedAddressId === 'new' })}
                     />
                   </div>
@@ -306,21 +342,58 @@ export default function CheckoutPage() {
                 </div>
               </section>
 
-              <section className="rounded-2xl border-2 border-emerald-600 bg-emerald-50/40 p-6">
-                <div className="flex items-start justify-between">
-                  <div className="flex items-start gap-3">
-                    <Banknote className="mt-0.5 h-6 w-6 text-emerald-700" />
-                    <div>
-                      <h2 className="text-base font-semibold text-zinc-900">
-                        Cash on Delivery (COD)
-                      </h2>
-                      <p className="mt-1 text-sm text-zinc-600">
-                        Pay in cash directly to the courier upon delivery. No online card or
-                        prepayment required.
-                      </p>
+              <section className="rounded-2xl border border-zinc-200 bg-white p-6">
+                <h2 className="text-lg font-semibold text-zinc-900">Payment Method</h2>
+                <div className="mt-4 space-y-3">
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod('COD')}
+                    className={`flex w-full items-start justify-between rounded-xl border-2 p-4 text-left transition ${
+                      paymentMethod === 'COD'
+                        ? 'border-emerald-600 bg-emerald-50/40'
+                        : 'border-zinc-200 hover:border-zinc-300'
+                    }`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <Banknote className="mt-0.5 h-6 w-6 text-emerald-700" />
+                      <div>
+                        <h3 className="text-base font-semibold text-zinc-900">
+                          Cash on Delivery (COD)
+                        </h3>
+                        <p className="mt-1 text-sm text-zinc-600">
+                          Pay in cash directly to the courier upon delivery.
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                  <CheckCircle2 className="h-5 w-5 text-emerald-700" />
+                    {paymentMethod === 'COD' && (
+                      <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-700" />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod('PAYBRIDGE')}
+                    className={`flex w-full items-start justify-between rounded-xl border-2 p-4 text-left transition ${
+                      paymentMethod === 'PAYBRIDGE'
+                        ? 'border-indigo-600 bg-indigo-50/40'
+                        : 'border-zinc-200 hover:border-zinc-300'
+                    }`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <CreditCard className="mt-0.5 h-6 w-6 text-indigo-700" />
+                      <div>
+                        <h3 className="text-base font-semibold text-zinc-900">
+                          PayBridge Online Payment
+                        </h3>
+                        <p className="mt-1 text-sm text-zinc-600">
+                          Pay securely online via PayBridge (eSewa, Khalti, cards &amp; wallets).
+                        </p>
+                      </div>
+                    </div>
+                    {paymentMethod === 'PAYBRIDGE' && (
+                      <CheckCircle2 className="h-5 w-5 shrink-0 text-indigo-700" />
+                    )}
+                  </button>
                 </div>
               </section>
             </div>
@@ -350,14 +423,24 @@ export default function CheckoutPage() {
                   <span>{shippingFee === 0 ? 'Free' : formatPrice(shippingFee)}</span>
                 </div>
                 <div className="flex justify-between border-t border-zinc-100 pt-2 text-base font-bold text-zinc-900">
-                  <span>Total (COD)</span>
+                  <span>Total ({paymentMethod === 'PAYBRIDGE' ? 'PayBridge' : 'COD'})</span>
                   <span>{formatPrice(total)}</span>
                 </div>
               </div>
 
               <Button type="submit" disabled={isSubmitting} size="lg" className="mt-6 w-full">
-                <Banknote className="h-4 w-4" />
-                {isSubmitting ? 'Placing COD Order...' : 'Place COD Order'}
+                {paymentMethod === 'PAYBRIDGE' ? (
+                  <CreditCard className="h-4 w-4" />
+                ) : (
+                  <Banknote className="h-4 w-4" />
+                )}
+                {isSubmitting
+                  ? paymentMethod === 'PAYBRIDGE'
+                    ? 'Redirecting to PayBridge...'
+                    : 'Placing COD Order...'
+                  : paymentMethod === 'PAYBRIDGE'
+                    ? 'Pay with PayBridge'
+                    : 'Place COD Order'}
               </Button>
             </aside>
           </form>

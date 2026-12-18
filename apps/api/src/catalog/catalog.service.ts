@@ -13,6 +13,9 @@ export interface ListProductsQuery {
   sort?: ProductSort;
   featured?: boolean;
   flashSale?: boolean;
+  minPrice?: number;
+  maxPrice?: number;
+  minRating?: number;
 }
 
 @Injectable()
@@ -54,14 +57,54 @@ export class CatalogService {
       where.category = { slug: query.category.trim() };
     }
 
+    const minPrice =
+      query.minPrice !== undefined && !Number.isNaN(query.minPrice) ? query.minPrice : undefined;
+    const maxPrice =
+      query.maxPrice !== undefined && !Number.isNaN(query.maxPrice) ? query.maxPrice : undefined;
+    const minRating =
+      query.minRating !== undefined && !Number.isNaN(query.minRating) && query.minRating >= 1
+        ? query.minRating
+        : undefined;
+
+    if (minPrice !== undefined || maxPrice !== undefined) {
+      where.basePrice = {
+        ...(minPrice !== undefined ? { gte: minPrice } : {}),
+        ...(maxPrice !== undefined ? { lte: maxPrice } : {}),
+      };
+    }
+
+    if (minRating !== undefined && this.prisma.review?.groupBy) {
+      const ratedGroups = await this.prisma.review.groupBy({
+        by: ['productId'],
+        having: {
+          rating: {
+            _avg: { gte: minRating },
+          },
+        },
+      });
+      const ratedIds = ratedGroups.map((g) => g.productId);
+      if (ratedIds.length === 0) {
+        return {
+          items: [],
+          total: 0,
+          page,
+          limit,
+          totalPages: 1,
+        };
+      }
+      where.id = { in: ratedIds };
+    }
+
     if (query.search && query.search.trim().length > 0) {
       const term = query.search.trim();
 
-      if (this.searchService) {
+      if (this.searchService && minRating === undefined) {
         const esResult = await this.searchService.searchProducts({
           search: term,
           category: query.category,
           sort: query.sort,
+          minPrice,
+          maxPrice,
           page,
           limit,
         });
@@ -91,7 +134,7 @@ export class CatalogService {
             .filter((p): p is NonNullable<typeof p> => Boolean(p));
 
           return {
-            items: ordered,
+            items: await this.attachRatingSummaries(ordered),
             total: esResult.total,
             page,
             limit,
@@ -140,7 +183,7 @@ export class CatalogService {
     ]);
 
     return {
-      items,
+      items: await this.attachRatingSummaries(items),
       total,
       page,
       limit,
@@ -163,6 +206,41 @@ export class CatalogService {
       throw new NotFoundException('Product not found');
     }
 
-    return product;
+    const [withRating] = await this.attachRatingSummaries([product]);
+    return withRating;
+  }
+
+  private async attachRatingSummaries<T extends { id: number }>(
+    products: T[],
+  ): Promise<Array<T & { averageRating: number; reviewCount: number }>> {
+    if (products.length === 0 || !this.prisma.review?.groupBy) {
+      return products.map((p) => ({ ...p, averageRating: 0, reviewCount: 0 }));
+    }
+
+    const stats = await this.prisma.review.groupBy({
+      by: ['productId'],
+      where: { productId: { in: products.map((p) => p.id) } },
+      _avg: { rating: true },
+      _count: { rating: true },
+    });
+
+    const map = new Map(
+      stats.map((s) => [
+        s.productId,
+        {
+          averageRating: Number((s._avg.rating ?? 0).toFixed(1)),
+          reviewCount: s._count.rating,
+        },
+      ]),
+    );
+
+    return products.map((p) => {
+      const summary = map.get(p.id);
+      return {
+        ...p,
+        averageRating: summary?.averageRating ?? 0,
+        reviewCount: summary?.reviewCount ?? 0,
+      };
+    });
   }
 }

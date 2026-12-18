@@ -35,10 +35,7 @@ interface ServerCartResponse {
 
 interface CartState {
   items: CartItemEntry[];
-  drawerOpen: boolean;
   error: string | null;
-  openDrawer: () => void;
-  closeDrawer: () => void;
   clearError: () => void;
   addItem: (item: CartItemEntry) => Promise<void>;
   updateQuantity: (variantId: number, quantity: number) => Promise<void>;
@@ -66,11 +63,8 @@ export const useCartStore = create<CartState>()(
   persist(
     (set, get) => ({
       items: [],
-      drawerOpen: false,
       error: null,
 
-      openDrawer: () => set({ drawerOpen: true }),
-      closeDrawer: () => set({ drawerOpen: false }),
       clearError: () => set({ error: null }),
 
       addItem: async (incoming) => {
@@ -82,7 +76,7 @@ export const useCartStore = create<CartState>()(
               variantId: incoming.variantId,
               quantity: incoming.quantity,
             });
-            set({ items: mapServerItems(data), drawerOpen: true });
+            set({ items: mapServerItems(data) });
           } catch (err) {
             set({ error: err instanceof Error ? err.message : 'Unable to add item' });
           }
@@ -105,10 +99,9 @@ export const useCartStore = create<CartState>()(
             items: current.map((i) =>
               i.variantId === incoming.variantId ? { ...i, quantity: nextQuantity } : i,
             ),
-            drawerOpen: true,
           });
         } else {
-          set({ items: [...current, incoming], drawerOpen: true });
+          set({ items: [...current, incoming] });
         }
       },
 

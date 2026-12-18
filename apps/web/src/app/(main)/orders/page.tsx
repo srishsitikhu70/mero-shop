@@ -96,7 +96,7 @@ function OrdersContent() {
                             : 'bg-amber-50 text-amber-700'
                       }`}
                     >
-                      COD: {order.paymentStatus}
+                      {order.paymentMethod === 'PAYBRIDGE' ? 'PayBridge' : 'COD'}: {order.paymentStatus}
                     </span>
                     <span className="text-sm font-bold text-zinc-900">
                       {formatPrice(order.total)}

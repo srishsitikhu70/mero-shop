@@ -54,7 +54,11 @@ function ScopeSync({ onScopeChange }: { onScopeChange: (scope: ThemeScope) => vo
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [scope, setScope] = useState<ThemeScope>('storefront');
+  const [scope, setScope] = useState<ThemeScope>(() =>
+    typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')
+      ? 'admin'
+      : 'storefront',
+  );
 
   const [storefrontTheme, setStorefrontTheme] = useState<ThemeMode>(() =>
     readStoredTheme('storefront'),

@@ -214,4 +214,135 @@ describe('OrdersService', () => {
       }),
     ).rejects.toThrow(BadRequestException);
   });
+
+  it('attaches a PayBridge checkout session on guest checkout when PAYBRIDGE is selected', async () => {
+    const payBridgeStrategy = {
+      method: PaymentMethod.PAYBRIDGE,
+      initiate: vi.fn().mockResolvedValue({
+        paymentMethod: PaymentMethod.PAYBRIDGE,
+        paymentStatus: PaymentStatus.PENDING,
+      }),
+      createCheckoutSession: vi.fn().mockResolvedValue({
+        sessionId: 'cs_test_123',
+        checkoutUrl: 'https://checkout.paybridge.np/cs_test_123',
+      }),
+      retrieveSession: vi.fn(),
+    };
+    const registry = new PaymentStrategyRegistry(
+      new CodPaymentStrategy(),
+      payBridgeStrategy as never,
+    );
+    const pbService = new OrdersService(
+      prisma as never,
+      registry,
+      payBridgeStrategy as never,
+    );
+
+    prisma.productVariant.findMany.mockResolvedValue([
+      {
+        id: 10,
+        sku: 'EL-HD-BLK',
+        name: 'Matte Black',
+        price: '50.00',
+        stock: 5,
+        product: { id: 1, name: 'Headphones', isActive: true },
+      },
+    ]);
+    prisma.productVariant.updateMany.mockResolvedValue({ count: 1 });
+    prisma.order.create.mockResolvedValue({
+      id: 201,
+      userId: null,
+      orderNumber: 'XC-PB-1',
+      paymentMethod: PaymentMethod.PAYBRIDGE,
+      paymentStatus: PaymentStatus.PENDING,
+      orderStatus: OrderStatus.PENDING,
+      total: '55.00',
+    });
+    prisma.order.update.mockResolvedValue({ id: 201, paymentSessionId: 'cs_test_123' });
+
+    const result = await pbService.guestCheckout({
+      items: [{ variantId: 10, quantity: 1 }],
+      paymentMethod: PaymentMethod.PAYBRIDGE,
+      shippingAddress: {
+        fullName: 'Guest Shopper',
+        phone: '9811111111',
+        street: '456 Ring Road',
+        city: 'Lalitpur',
+        state: 'Bagmati',
+        postalCode: '44700',
+      },
+    });
+
+    expect(payBridgeStrategy.createCheckoutSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderId: 201,
+        orderNumber: 'XC-PB-1',
+        totalNpr: 55,
+      }),
+    );
+    expect(prisma.order.update).toHaveBeenCalledWith({
+      where: { id: 201 },
+      data: { paymentSessionId: 'cs_test_123' },
+    });
+    expect((result as { checkoutUrl?: string }).checkoutUrl).toBe(
+      'https://checkout.paybridge.np/cs_test_123',
+    );
+  });
+
+  it('verifies a PayBridge payment and marks the order PAID and CONFIRMED', async () => {
+    const payBridgeStrategy = {
+      method: PaymentMethod.PAYBRIDGE,
+      initiate: vi.fn(),
+      createCheckoutSession: vi.fn(),
+      retrieveSession: vi.fn().mockResolvedValue({
+        id: 'cs_test_123',
+        status: 'success',
+        amount: 5500,
+      }),
+    };
+    const registry = new PaymentStrategyRegistry(
+      new CodPaymentStrategy(),
+      payBridgeStrategy as never,
+    );
+    const pbService = new OrdersService(
+      prisma as never,
+      registry,
+      payBridgeStrategy as never,
+    );
+
+    prisma.order.findUnique.mockResolvedValue({
+      id: 201,
+      orderNumber: 'XC-PB-1',
+      paymentMethod: PaymentMethod.PAYBRIDGE,
+      paymentStatus: PaymentStatus.PENDING,
+      orderStatus: OrderStatus.PENDING,
+      paymentSessionId: 'cs_test_123',
+      total: '55.00',
+      items: [],
+    });
+    prisma.order.update.mockResolvedValue({
+      id: 201,
+      orderNumber: 'XC-PB-1',
+      paymentMethod: PaymentMethod.PAYBRIDGE,
+      paymentStatus: PaymentStatus.PAID,
+      orderStatus: OrderStatus.CONFIRMED,
+      paymentSessionId: 'cs_test_123',
+      total: '55.00',
+      items: [],
+    });
+
+    const verified = await pbService.verifyPayBridgePayment(201, 'cs_test_123');
+    expect(payBridgeStrategy.retrieveSession).toHaveBeenCalledWith('cs_test_123');
+    expect(prisma.order.update).toHaveBeenCalledWith({
+      where: { id: 201 },
+      data: {
+        paymentStatus: PaymentStatus.PAID,
+        paymentSessionId: 'cs_test_123',
+        orderStatus: OrderStatus.CONFIRMED,
+      },
+      include: { items: true },
+    });
+    expect(verified.paymentStatus).toBe(PaymentStatus.PAID);
+    expect(verified.orderStatus).toBe(OrderStatus.CONFIRMED);
+  });
 });

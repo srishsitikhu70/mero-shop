@@ -3,10 +3,12 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { OrderStatus, PaymentMethod, PaymentStatus } from '../generated/prisma/enums.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { PayBridgePaymentStrategy } from './payment/paybridge-payment.strategy.js';
 import { PaymentStrategyRegistry } from './payment/payment-strategy.registry.js';
 
 export interface ShippingAddressInput {
@@ -60,12 +62,13 @@ export class OrdersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly paymentRegistry: PaymentStrategyRegistry,
+    @Optional() private readonly payBridgeStrategy?: PayBridgePaymentStrategy,
   ) {}
 
   async checkout(userId: number, dto: CheckoutDto) {
     const requestedMethod = dto?.paymentMethod ?? PaymentMethod.COD;
 
-    return this.prisma.$transaction(async (tx) => {
+    const { order, resolvedAddress } = await this.prisma.$transaction(async (tx) => {
       const cart = await tx.cart.findUnique({
         where: { userId },
         include: {
@@ -83,19 +86,21 @@ export class OrdersService {
         throw new BadRequestException('Your cart is empty');
       }
 
-      const resolvedAddress = await this.resolveShippingAddress(tx, userId, dto);
-      const order = await this.createOrderFromItems(tx, {
+      const addr = await this.resolveShippingAddress(tx, userId, dto);
+      const created = await this.createOrderFromItems(tx, {
         userId,
         items: cart.items,
-        shippingAddress: resolvedAddress,
+        shippingAddress: addr,
         deliveryNotes: dto?.deliveryNotes,
         paymentMethod: requestedMethod,
       });
 
       await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
 
-      return order;
+      return { order: created, resolvedAddress: addr };
     });
+
+    return this.attachCheckoutSessionIfNeeded(order, requestedMethod, resolvedAddress);
   }
 
   async guestCheckout(dto: GuestCheckoutDto) {
@@ -119,7 +124,7 @@ export class OrdersService {
     const resolvedAddress = this.validateShippingAddress(dto?.shippingAddress);
     const requestedMethod = dto?.paymentMethod ?? PaymentMethod.COD;
 
-    return this.prisma.$transaction(async (tx) => {
+    const order = await this.prisma.$transaction(async (tx) => {
       const variantIds = Array.from(mergedQuantities.keys());
       const variants = await tx.productVariant.findMany({
         where: { id: { in: variantIds } },
@@ -145,6 +150,80 @@ export class OrdersService {
         paymentMethod: requestedMethod,
       });
     });
+
+    return this.attachCheckoutSessionIfNeeded(order, requestedMethod, resolvedAddress);
+  }
+
+  async verifyPayBridgePayment(orderId: number, sessionId?: string) {
+    if (!this.payBridgeStrategy) {
+      throw new BadRequestException('PayBridge payment strategy is not available');
+    }
+
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: { items: true },
+    });
+    if (!order) {
+      throw new NotFoundException('Order not found');
+    }
+    if (order.paymentMethod !== PaymentMethod.PAYBRIDGE) {
+      throw new BadRequestException('Order does not use PayBridge payment');
+    }
+    if (order.paymentStatus === PaymentStatus.PAID) {
+      return order;
+    }
+
+    const resolvedSessionId = sessionId?.trim() || order.paymentSessionId;
+    if (!resolvedSessionId) {
+      throw new BadRequestException('Missing PayBridge session ID');
+    }
+
+    const session = await this.payBridgeStrategy.retrieveSession(resolvedSessionId);
+    if (session.status !== 'success') {
+      throw new BadRequestException(`Payment not completed (status: ${session.status})`);
+    }
+
+    const expectedAmountPaisa = Math.round(Number(order.total) * 100);
+    if (session.amount !== expectedAmountPaisa) {
+      throw new BadRequestException('Payment amount mismatch');
+    }
+
+    return this.prisma.order.update({
+      where: { id: order.id },
+      data: {
+        paymentStatus: PaymentStatus.PAID,
+        paymentSessionId: resolvedSessionId,
+        orderStatus:
+          order.orderStatus === OrderStatus.PENDING ? OrderStatus.CONFIRMED : order.orderStatus,
+      },
+      include: { items: true },
+    });
+  }
+
+  private async attachCheckoutSessionIfNeeded<
+    T extends { id: number; orderNumber: string; total: unknown },
+  >(order: T, method: PaymentMethod, shippingAddress: ShippingAddressInput) {
+    if (method !== PaymentMethod.PAYBRIDGE || !this.payBridgeStrategy) {
+      return order;
+    }
+
+    const session = await this.payBridgeStrategy.createCheckoutSession({
+      orderId: order.id,
+      orderNumber: order.orderNumber,
+      totalNpr: Number(order.total),
+      shippingAddress,
+    });
+
+    await this.prisma.order.update({
+      where: { id: order.id },
+      data: { paymentSessionId: session.sessionId },
+    });
+
+    return {
+      ...order,
+      paymentSessionId: session.sessionId,
+      checkoutUrl: session.checkoutUrl,
+    };
   }
 
   private async createOrderFromItems(

@@ -8,12 +8,12 @@ import {
   Package,
   Shield,
   ShoppingCart,
-  Store,
   UserCheck,
   Users,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
+import { BrandLogo } from '@/components/BrandLogo';
 import { cn } from '@/lib/utils';
 
 interface NavGroup {
@@ -86,13 +86,8 @@ export function AdminSidebar({
   const content = (
     <div className="flex h-full flex-col bg-white">
       <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-4">
-        <Link
-          href="/admin"
-          onClick={onClose}
-          className="inline-flex items-center gap-2 text-lg font-bold tracking-tight text-zinc-900"
-        >
-          <Store className="h-5 w-5" />
-          Mero Shop
+        <Link href="/admin" onClick={onClose} className="inline-flex items-center">
+          <BrandLogo size="md" />
         </Link>
         <button
           type="button"

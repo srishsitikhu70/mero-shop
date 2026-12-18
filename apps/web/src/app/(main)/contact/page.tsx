@@ -132,7 +132,7 @@ export default function ContactPage() {
                     <Input
                       id="contact-name"
                       type="text"
-                      placeholder="Full name"
+                      placeholder="Enter your full name"
                       {...form.register('name', { required: true })}
                     />
                   </div>
@@ -141,7 +141,7 @@ export default function ContactPage() {
                     <Input
                       id="contact-email"
                       type="email"
-                      placeholder="you@example.com"
+                      placeholder="Enter your email"
                       {...form.register('email', { required: true })}
                     />
                   </div>
@@ -168,7 +168,7 @@ export default function ContactPage() {
                     <Input
                       id="contact-subject"
                       type="text"
-                      placeholder="e.g. Sizing, warranty, bulk order"
+                      placeholder="Enter your subject"
                       {...form.register('subject', { required: true })}
                     />
                   </div>
@@ -179,7 +179,7 @@ export default function ContactPage() {
                   <Textarea
                     id="contact-message"
                     rows={4}
-                    placeholder="Ask us anything about the product..."
+                    placeholder="Enter your message"
                     {...form.register('message', { required: true })}
                   />
                 </div>

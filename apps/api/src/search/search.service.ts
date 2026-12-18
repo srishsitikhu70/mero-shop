@@ -193,6 +193,8 @@ export class SearchService implements OnModuleInit {
     search: string;
     category?: string;
     sort?: 'newest' | 'price_asc' | 'price_desc';
+    minPrice?: number;
+    maxPrice?: number;
     page: number;
     limit: number;
   }): Promise<EsSearchResult | null> {
@@ -205,6 +207,16 @@ export class SearchService implements OnModuleInit {
     if (params.category && params.category.trim().length > 0) {
       filter.push({ term: { categorySlug: params.category.trim() } });
     }
+    if (params.minPrice !== undefined || params.maxPrice !== undefined) {
+      filter.push({
+        range: {
+          basePrice: {
+            ...(params.minPrice !== undefined ? { gte: params.minPrice } : {}),
+            ...(params.maxPrice !== undefined ? { lte: params.maxPrice } : {}),
+          },
+        },
+      });
+    }
 
     let sort: Array<Record<string, unknown>> = [{ _score: 'desc' }, { createdAt: 'desc' }];
     if (params.sort === 'price_asc') {
@@ -215,61 +227,70 @@ export class SearchService implements OnModuleInit {
 
     const from = (params.page - 1) * params.limit;
 
-    try {
-      let res = await fetch(`${this.baseUrl}/${PRODUCTS_INDEX}/_search`, {
+    const escapedWildcard = term
+      .toLowerCase()
+      .replace(/([*?\\])/g, '\\$1');
+
+    const payload = JSON.stringify({
+      from,
+      size: params.limit,
+      query: {
+        bool: {
+          must: [
+            {
+              bool: {
+                should: [
+                  {
+                    multi_match: {
+                      query: term,
+                      fields: ['name^3', 'categoryName^2', 'description'],
+                      fuzziness: 'AUTO',
+                      prefix_length: 1,
+                    },
+                  },
+                  {
+                    wildcard: {
+                      name: {
+                        value: `*${escapedWildcard}*`,
+                        case_insensitive: true,
+                        boost: 2,
+                      },
+                    },
+                  },
+                  {
+                    wildcard: {
+                      description: {
+                        value: `*${escapedWildcard}*`,
+                        case_insensitive: true,
+                      },
+                    },
+                  },
+                ],
+                minimum_should_match: 1,
+              },
+            },
+          ],
+          filter,
+        },
+      },
+      sort,
+      _source: false,
+    });
+
+    const executeSearch = () =>
+      fetch(`${this.baseUrl}/${PRODUCTS_INDEX}/_search`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          from,
-          size: params.limit,
-          query: {
-            bool: {
-              must: [
-                {
-                  multi_match: {
-                    query: term,
-                    fields: ['name^3', 'categoryName^2', 'description'],
-                    fuzziness: 'AUTO',
-                    prefix_length: 1,
-                  },
-                },
-              ],
-              filter,
-            },
-          },
-          sort,
-          _source: false,
-        }),
+        body: payload,
       });
+
+    try {
+      let res = await executeSearch();
 
       if (res.status === 404) {
         const ready = await this.ensureInitialized();
         if (ready) {
-          res = await fetch(`${this.baseUrl}/${PRODUCTS_INDEX}/_search`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              from,
-              size: params.limit,
-              query: {
-                bool: {
-                  must: [
-                    {
-                      multi_match: {
-                        query: term,
-                        fields: ['name^3', 'categoryName^2', 'description'],
-                        fuzziness: 'AUTO',
-                        prefix_length: 1,
-                      },
-                    },
-                  ],
-                  filter,
-                },
-              },
-              sort,
-              _source: false,
-            }),
-          });
+          res = await executeSearch();
         }
       }
 

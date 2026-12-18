@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { Eye, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -17,6 +18,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Select } from '@/components/ui/select';
 import {
   createStaffOrAdmin,
@@ -26,7 +28,6 @@ import {
   updateUserByAdmin,
   type AuthUser,
   type Role,
-  type RoleInfo,
 } from '@/lib/auth';
 
 interface UserFormValues {
@@ -306,7 +307,7 @@ export default function AdminUsersPage() {
               <Input
                 id="user-name"
                 type="text"
-                placeholder="Jane Doe"
+                placeholder="Enter full name"
                 {...userForm.register('name')}
               />
             </div>
@@ -316,17 +317,16 @@ export default function AdminUsersPage() {
               <Input
                 id="user-email"
                 type="email"
-                placeholder="user@example.com"
+                placeholder="Enter email address"
                 {...userForm.register('email', { required: true })}
               />
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="user-password">Password (min. 8 characters)</Label>
-              <Input
+              <PasswordInput
                 id="user-password"
-                type="password"
-                placeholder="••••••••"
+                placeholder="Enter your password"
                 {...userForm.register('password', { required: true, minLength: 8 })}
               />
             </div>
@@ -417,36 +417,24 @@ export default function AdminUsersPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog
+      <ConfirmDialog
         open={deletingUser !== null}
         onOpenChange={(open) => {
           if (!open) setDeletingUser(null);
         }}
-      >
-        <DialogContent onClose={() => setDeletingUser(null)}>
-          <DialogHeader>
-            <DialogTitle>Delete User</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to delete{' '}
-              <span className="font-semibold text-zinc-900">{deletingUser?.email}</span>? This
-              action cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setDeletingUser(null)}>
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={deleting}
-              onClick={() => void handleConfirmDelete()}
-            >
-              {deleting ? 'Deleting...' : 'Delete User'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        title="Delete User"
+        description={
+          <>
+            Are you sure you want to delete{' '}
+            <span className="font-semibold text-zinc-900">{deletingUser?.email}</span>? This
+            action cannot be undone.
+          </>
+        }
+        confirmLabel="Delete User"
+        loadingLabel="Deleting..."
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

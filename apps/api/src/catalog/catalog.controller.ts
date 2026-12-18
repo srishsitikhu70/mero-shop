@@ -19,6 +19,9 @@ export class CatalogController {
     @Query('sort') sort?: ProductSort,
     @Query('featured') featured?: string,
     @Query('flashSale') flashSale?: string,
+    @Query('minPrice') minPrice?: string,
+    @Query('maxPrice') maxPrice?: string,
+    @Query('minRating') minRating?: string,
   ) {
     return this.catalogService.listProducts({
       page: page ? Number(page) : undefined,
@@ -28,6 +31,9 @@ export class CatalogController {
       sort,
       featured: featured === 'true',
       flashSale: flashSale === 'true',
+      minPrice: minPrice !== undefined && minPrice !== '' ? Number(minPrice) : undefined,
+      maxPrice: maxPrice !== undefined && maxPrice !== '' ? Number(maxPrice) : undefined,
+      minRating: minRating !== undefined && minRating !== '' ? Number(minRating) : undefined,
     });
   }
 

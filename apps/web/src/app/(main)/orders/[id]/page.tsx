@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Banknote, CheckCircle2 } from 'lucide-react';
+import { Banknote, CheckCircle2, CreditCard } from 'lucide-react';
 import { RoleGuard } from '@/components/RoleGuard';
 import { formatPrice } from '@/lib/catalog';
 import { getOrderById } from '@/lib/orders';
@@ -74,15 +74,31 @@ function OrderDetailContent() {
                 )}
               </div>
 
-              <div className="rounded-xl bg-emerald-50/50 p-4 text-sm text-zinc-700">
-                <div className="flex items-center gap-2 font-semibold text-emerald-800">
-                  <Banknote className="h-4 w-4" />
-                  Cash on Delivery
+              {order.paymentMethod === 'PAYBRIDGE' ? (
+                <div className="rounded-xl bg-indigo-50/50 p-4 text-sm text-zinc-700">
+                  <div className="flex items-center gap-2 font-semibold text-indigo-800">
+                    <CreditCard className="h-4 w-4" />
+                    PayBridge Online Payment
+                  </div>
+                  <p className="mt-1 text-xs text-zinc-600">
+                    {order.paymentStatus === 'PAID'
+                      ? `Paid ${formatPrice(order.total)} online via PayBridge.`
+                      : `Online payment via PayBridge (${order.paymentStatus}).`}
+                  </p>
                 </div>
-                <p className="mt-1 text-xs text-zinc-600">
-                  Please have {formatPrice(order.total)} ready when your package is delivered.
-                </p>
-              </div>
+              ) : (
+                <div className="rounded-xl bg-emerald-50/50 p-4 text-sm text-zinc-700">
+                  <div className="flex items-center gap-2 font-semibold text-emerald-800">
+                    <Banknote className="h-4 w-4" />
+                    Cash on Delivery
+                  </div>
+                  <p className="mt-1 text-xs text-zinc-600">
+                    {order.paymentStatus === 'PAID'
+                      ? `Paid ${formatPrice(order.total)} in cash on delivery.`
+                      : `Please have ${formatPrice(order.total)} ready when your package is delivered.`}
+                  </p>
+                </div>
+              )}
             </div>
 
             <div className="border-t border-zinc-100 pt-6">

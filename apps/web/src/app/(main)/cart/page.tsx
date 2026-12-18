@@ -2,7 +2,9 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { Banknote, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
+import { Banknote, ShoppingBag, Trash2 } from 'lucide-react';
+import { QuantityStepper } from '@/components/QuantityStepper';
+import { Button } from '@/components/ui/button';
 import { formatPrice } from '@/lib/catalog';
 import { useCartStore } from '@/store/cart';
 
@@ -71,34 +73,24 @@ export default function CartPage() {
                   </div>
 
                   <div className="flex items-center gap-3">
-                    <div className="inline-flex items-center rounded-xl border border-zinc-300">
-                      <button
-                        type="button"
-                        onClick={() => void updateQuantity(item.variantId, item.quantity - 1)}
-                        className="p-2 text-zinc-700 hover:text-zinc-900"
-                      >
-                        <Minus className="h-4 w-4" />
-                      </button>
-                      <span className="w-8 text-center text-sm font-semibold text-zinc-900">
-                        {item.quantity}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={item.quantity >= item.stock}
-                        onClick={() => void updateQuantity(item.variantId, item.quantity + 1)}
-                        className="p-2 text-zinc-700 hover:text-zinc-900 disabled:opacity-40"
-                      >
-                        <Plus className="h-4 w-4" />
-                      </button>
-                    </div>
+                    <QuantityStepper
+                      value={item.quantity}
+                      min={0}
+                      max={item.stock}
+                      onChange={(next) => void updateQuantity(item.variantId, next)}
+                      size="md"
+                    />
 
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="icon"
                       onClick={() => void removeItem(item.variantId)}
-                      className="rounded-lg p-2 text-zinc-400 hover:bg-zinc-100 hover:text-red-600"
+                      aria-label="Remove item"
+                      className="text-zinc-400 hover:text-red-600"
                     >
                       <Trash2 className="h-4 w-4" />
-                    </button>
+                    </Button>
                   </div>
                 </div>
               ))}

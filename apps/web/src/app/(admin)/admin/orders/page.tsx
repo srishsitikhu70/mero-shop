@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { Eye, Pencil, Trash2 } from 'lucide-react';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { FormatCurrency } from '@/components/FormatCurrency';
 import { Button } from '@/components/ui/button';
 import {
@@ -114,7 +115,7 @@ export default function AdminOrdersPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-zinc-900">Orders</h1>
         <p className="mt-1 text-sm text-zinc-600">
-          Track Cash on Delivery orders, advance fulfillment status, and record payment collection.
+          Track customer orders, advance fulfillment status, and manage payment status.
         </p>
       </div>
 
@@ -138,7 +139,7 @@ export default function AdminOrdersPage() {
                   <th className="py-2 pr-4">Customer</th>
                   <th className="py-2 pr-4">Total</th>
                   <th className="py-2 pr-4">Order Status</th>
-                  <th className="py-2 pr-4">COD Payment</th>
+                  <th className="py-2 pr-4">Payment</th>
                   <th className="py-2 text-right">Actions</th>
                 </tr>
               </thead>
@@ -165,6 +166,7 @@ export default function AdminOrdersPage() {
                             : 'bg-amber-50 text-amber-700'
                         }`}
                       >
+                        {order.paymentMethod === 'PAYBRIDGE' ? 'PayBridge' : 'COD'} ·{' '}
                         {order.paymentStatus}
                       </span>
                     </td>
@@ -336,36 +338,24 @@ export default function AdminOrdersPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog
+      <ConfirmDialog
         open={deletingOrder !== null}
         onOpenChange={(open) => {
           if (!open) setDeletingOrder(null);
         }}
-      >
-        <DialogContent onClose={() => setDeletingOrder(null)}>
-          <DialogHeader>
-            <DialogTitle>Delete Order</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to delete order{' '}
-              <span className="font-semibold text-zinc-900">{deletingOrder?.orderNumber}</span>?
-              This action cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setDeletingOrder(null)}>
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={deleting}
-              onClick={() => void handleConfirmDelete()}
-            >
-              {deleting ? 'Deleting...' : 'Delete Order'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        title="Delete Order"
+        description={
+          <>
+            Are you sure you want to delete order{' '}
+            <span className="font-semibold text-zinc-900">{deletingOrder?.orderNumber}</span>?
+            This action cannot be undone.
+          </>
+        }
+        confirmLabel="Delete Order"
+        loadingLabel="Deleting..."
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

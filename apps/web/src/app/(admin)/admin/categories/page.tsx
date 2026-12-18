@@ -2,8 +2,9 @@
 
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { Eye, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ImageUploadField } from '@/components/ImageUploadField';
 import { Button } from '@/components/ui/button';
 import {
@@ -46,6 +47,7 @@ export default function AdminCategoriesPage() {
       imageUrl: '',
     },
   });
+  const categoryImageUrl = useWatch({ control: categoryForm.control, name: 'imageUrl' }) ?? '';
 
   const categoriesQuery = useQuery({
     queryKey: ['categories'],
@@ -285,7 +287,7 @@ export default function AdminCategoriesPage() {
               id="cat-image"
               label="Category Image (optional)"
               folder="categories"
-              value={categoryForm.watch('imageUrl') ?? ''}
+              value={categoryImageUrl}
               onChange={(url) => categoryForm.setValue('imageUrl', url, { shouldDirty: true })}
             />
 
@@ -309,36 +311,24 @@ export default function AdminCategoriesPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog
+      <ConfirmDialog
         open={deletingCategory !== null}
         onOpenChange={(open) => {
           if (!open) setDeletingCategory(null);
         }}
-      >
-        <DialogContent onClose={() => setDeletingCategory(null)}>
-          <DialogHeader>
-            <DialogTitle>Delete Category</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to delete{' '}
-              <span className="font-semibold text-zinc-900">{deletingCategory?.name}</span>? This
-              action cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setDeletingCategory(null)}>
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={deleting}
-              onClick={() => void handleConfirmDelete()}
-            >
-              {deleting ? 'Deleting...' : 'Delete Category'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        title="Delete Category"
+        description={
+          <>
+            Are you sure you want to delete{' '}
+            <span className="font-semibold text-zinc-900">{deletingCategory?.name}</span>? This
+            action cannot be undone.
+          </>
+        }
+        confirmLabel="Delete Category"
+        loadingLabel="Deleting..."
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

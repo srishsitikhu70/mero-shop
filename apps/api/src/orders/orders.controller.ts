@@ -25,6 +25,11 @@ export class OrdersController {
     return this.ordersService.guestCheckout(body);
   }
 
+  @Post('paybridge/verify')
+  verifyPayBridge(@Body() body: { orderId: number; sessionId?: string }) {
+    return this.ordersService.verifyPayBridgePayment(Number(body?.orderId), body?.sessionId);
+  }
+
   @Post('checkout')
   @UseGuards(JwtAuthGuard)
   checkout(@CurrentUser() user: AuthenticatedUser, @Body() body: CheckoutDto) {
