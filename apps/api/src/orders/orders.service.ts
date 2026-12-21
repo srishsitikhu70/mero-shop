@@ -218,7 +218,10 @@ export class OrdersService {
     }
 
     const metadataOrderId = (session as { metadata?: Record<string, unknown> }).metadata?.orderId;
-    if (metadataOrderId !== undefined && String(metadataOrderId) !== String(order.id)) {
+    if (
+      (typeof metadataOrderId === 'string' || typeof metadataOrderId === 'number') &&
+      String(metadataOrderId) !== String(order.id)
+    ) {
       throw new BadRequestException('PayBridge session does not belong to this order');
     }
 
