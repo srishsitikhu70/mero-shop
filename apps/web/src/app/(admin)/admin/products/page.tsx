@@ -1,13 +1,14 @@
 'use client';
 
 import Image from 'next/image';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { Eye, Pencil, Plus, Trash2 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { FormatCurrency } from '@/components/FormatCurrency';
 import { ImageUploadField } from '@/components/ImageUploadField';
+import { StatusAlert } from '@/components/StatusAlert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -78,6 +79,7 @@ interface AddVariantFormValues {
 export default function AdminProductsPage() {
   const queryClient = useQueryClient();
   const [mutationError, setMutationError] = useState<string | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
 
   const [showProductDialog, setShowProductDialog] = useState(false);
   const [draftVariantModalOpen, setDraftVariantModalOpen] = useState(false);
@@ -134,8 +136,15 @@ export default function AdminProductsPage() {
   });
 
   const products = productsQuery.data ?? [];
-  const categories = categoriesQuery.data ?? [];
+  const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data]);
   const loading = productsQuery.isLoading || categoriesQuery.isLoading;
+
+  useEffect(() => {
+    const currentCategoryId = productForm.getValues('categoryId');
+    if (categories.length > 0 && !categories.some((c) => String(c.id) === currentCategoryId)) {
+      productForm.setValue('categoryId', String(categories[0].id));
+    }
+  }, [categories, productForm]);
   const queryErr = productsQuery.error ?? categoriesQuery.error;
   const error =
     mutationError ??
@@ -156,10 +165,11 @@ export default function AdminProductsPage() {
 
   async function handleCreateProduct(values: ProductFormValues) {
     if (values.variants.length === 0) {
-      setError('Please add at least one variant before creating the product.');
+      setModalError('Please add at least one variant before creating the product.');
       return;
     }
     setError(null);
+    setModalError(null);
     try {
       await createAdminProduct({
         name: values.name,
@@ -172,6 +182,8 @@ export default function AdminProductsPage() {
         variants: values.variants.map((v) => ({
           sku: v.sku,
           name: v.name,
+          size: v.size.trim() || undefined,
+          color: v.color.trim() || undefined,
           imageUrl: v.imageUrl.trim() || undefined,
           price: Number(v.price || values.price),
           stock: Number(v.stock),
@@ -182,7 +194,7 @@ export default function AdminProductsPage() {
         name: '',
         description: '',
         price: '499.00',
-        categoryId: categories[0] ? String(categories[0].id) : '1',
+        categoryId: categories[0] ? String(categories[0].id) : '',
         image: '',
         isFeatured: false,
         isFlashSale: false,
@@ -190,11 +202,12 @@ export default function AdminProductsPage() {
       });
       await reloadProducts();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create product');
+      setModalError(err instanceof Error ? err.message : 'Failed to create product');
     }
   }
 
   function openEditProductDialog(product: Product) {
+    setModalError(null);
     setEditingProduct(product);
     editForm.reset({
       name: product.name,
@@ -211,13 +224,17 @@ export default function AdminProductsPage() {
   async function handleUpdateProduct(values: EditProductFormValues) {
     if (!editingProduct) return;
     setError(null);
+    setModalError(null);
+    const trimmedFirst = values.image.trim();
+    const preservedRest = editingProduct.images.slice(1).filter((img) => img.trim().length > 0);
+    const nextImages = trimmedFirst ? [trimmedFirst, ...preservedRest] : preservedRest;
     try {
       await updateAdminProduct(editingProduct.id, {
         name: values.name,
         description: values.description,
         basePrice: Number(values.price),
         categoryId: Number(values.categoryId),
-        images: values.image.trim() ? [values.image.trim()] : [],
+        images: nextImages,
         isActive: values.isActive,
         isFeatured: values.isFeatured,
         isFlashSale: values.isFlashSale,
@@ -225,7 +242,7 @@ export default function AdminProductsPage() {
       setEditingProduct(null);
       await reloadProducts();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update product');
+      setModalError(err instanceof Error ? err.message : 'Failed to update product');
     }
   }
 
@@ -289,6 +306,7 @@ export default function AdminProductsPage() {
 
     if (!variantTargetProduct) return;
     setError(null);
+    setModalError(null);
     try {
       await createAdminVariant(variantTargetProduct.id, {
         sku: values.sku,
@@ -302,7 +320,7 @@ export default function AdminProductsPage() {
       setVariantTargetProduct(null);
       await reloadProducts();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to add variant');
+      setModalError(err instanceof Error ? err.message : 'Failed to add variant');
     }
   }
 
@@ -325,7 +343,13 @@ export default function AdminProductsPage() {
             Manage catalog products, variants, and inventory stock.
           </p>
         </div>
-        <Button type="button" onClick={() => setShowProductDialog(true)}>
+        <Button
+          type="button"
+          onClick={() => {
+            setModalError(null);
+            setShowProductDialog(true);
+          }}
+        >
           <Plus className="h-4 w-4" />
           Add Product
         </Button>
@@ -418,6 +442,7 @@ export default function AdminProductsPage() {
           </DialogHeader>
 
           <form onSubmit={productForm.handleSubmit(handleCreateProduct)} className="mt-4 space-y-4">
+            <StatusAlert message={modalError} />
             <div className="space-y-1.5">
               <Label htmlFor="prod-name">Product Name</Label>
               <Input
@@ -458,9 +483,10 @@ export default function AdminProductsPage() {
                 <Input
                   id="prod-price"
                   type="number"
+                  min={0}
                   step="0.01"
                   placeholder="499.00"
-                  {...productForm.register('price', { required: true })}
+                  {...productForm.register('price', { required: true, min: 0 })}
                 />
               </div>
             </div>
@@ -625,6 +651,7 @@ export default function AdminProductsPage() {
                         </td>
                         <td className="py-2">
                           <Input
+                            key={`${v.id}-${v.stock}`}
                             type="number"
                             min={0}
                             defaultValue={v.stock}
@@ -666,6 +693,7 @@ export default function AdminProductsPage() {
           </DialogHeader>
 
           <form onSubmit={editForm.handleSubmit(handleUpdateProduct)} className="mt-4 space-y-4">
+            <StatusAlert message={modalError} />
             <div className="space-y-1.5">
               <Label htmlFor="edit-prod-name">Product Name</Label>
               <Input
@@ -704,8 +732,9 @@ export default function AdminProductsPage() {
                 <Input
                   id="edit-prod-price"
                   type="number"
+                  min={0}
                   step="0.01"
-                  {...editForm.register('price', { required: true })}
+                  {...editForm.register('price', { required: true, min: 0 })}
                 />
               </div>
             </div>
@@ -791,6 +820,7 @@ export default function AdminProductsPage() {
           </DialogHeader>
 
           <form onSubmit={variantForm.handleSubmit(handleAddVariant)} className="mt-4 space-y-3">
+            <StatusAlert message={modalError} />
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="var-sku">SKU</Label>
@@ -834,8 +864,9 @@ export default function AdminProductsPage() {
                 <Input
                   id="var-price"
                   type="number"
+                  min={0}
                   step="0.01"
-                  {...variantForm.register('price', { required: true })}
+                  {...variantForm.register('price', { required: true, min: 0 })}
                 />
               </div>
               <div className="space-y-1.5">

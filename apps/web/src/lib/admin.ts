@@ -77,6 +77,8 @@ export async function createAdminProduct(payload: {
   variants: Array<{
     sku: string;
     name: string;
+    size?: string;
+    color?: string;
     imageUrl?: string;
     price: number;
     stock: number;
