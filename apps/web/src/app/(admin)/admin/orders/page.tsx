@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form';
 import { Eye, Pencil, Trash2 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { FormatCurrency } from '@/components/FormatCurrency';
+import { StatusAlert } from '@/components/StatusAlert';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -42,6 +43,7 @@ interface EditOrderFormValues {
 export default function AdminOrdersPage() {
   const queryClient = useQueryClient();
   const [mutationError, setMutationError] = useState<string | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
 
   const [viewingOrder, setViewingOrder] = useState<AdminOrder | null>(null);
   const [editingOrder, setEditingOrder] = useState<AdminOrder | null>(null);
@@ -67,10 +69,14 @@ export default function AdminOrdersPage() {
   const setError = setMutationError;
 
   async function loadOrders() {
-    await queryClient.invalidateQueries({ queryKey: ['admin', 'orders'] });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['admin', 'orders'] }),
+      queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] }),
+    ]);
   }
 
   function openEditDialog(order: AdminOrder) {
+    setModalError(null);
     setEditingOrder(order);
     editForm.reset({
       orderStatus: order.orderStatus,
@@ -81,17 +87,21 @@ export default function AdminOrdersPage() {
   async function handleSaveOrder(values: EditOrderFormValues) {
     if (!editingOrder) return;
     setError(null);
+    setModalError(null);
+    let currentOrder = editingOrder;
     try {
-      if (values.orderStatus !== editingOrder.orderStatus) {
-        await updateAdminOrderStatus(editingOrder.id, values.orderStatus);
+      if (values.orderStatus !== currentOrder.orderStatus) {
+        currentOrder = await updateAdminOrderStatus(currentOrder.id, values.orderStatus);
+        setEditingOrder(currentOrder);
       }
-      if (values.paymentStatus !== editingOrder.paymentStatus) {
-        await markAdminOrderPayment(editingOrder.id, values.paymentStatus);
+      if (values.paymentStatus !== currentOrder.paymentStatus) {
+        await markAdminOrderPayment(currentOrder.id, values.paymentStatus);
       }
       setEditingOrder(null);
       await loadOrders();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update order');
+      await loadOrders();
+      setModalError(err instanceof Error ? err.message : 'Failed to update order');
     }
   }
 
@@ -163,7 +173,9 @@ export default function AdminOrdersPage() {
                         className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
                           order.paymentStatus === 'PAID'
                             ? 'bg-emerald-50 text-emerald-700'
-                            : 'bg-amber-50 text-amber-700'
+                            : order.paymentStatus === 'FAILED'
+                              ? 'bg-red-50 text-red-700'
+                              : 'bg-amber-50 text-amber-700'
                         }`}
                       >
                         {order.paymentMethod === 'PAYBRIDGE' ? 'PayBridge' : 'COD'} ·{' '}
@@ -233,7 +245,9 @@ export default function AdminOrdersPage() {
                   <p className="font-semibold text-zinc-900">{viewingOrder.orderStatus}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-zinc-500">COD Payment</p>
+                  <p className="text-xs text-zinc-500">
+                    {viewingOrder.paymentMethod === 'PAYBRIDGE' ? 'PayBridge Payment' : 'COD Payment'}
+                  </p>
                   <p className="font-semibold text-zinc-900">{viewingOrder.paymentStatus}</p>
                 </div>
               </div>
@@ -291,11 +305,15 @@ export default function AdminOrdersPage() {
         <DialogContent onClose={() => setEditingOrder(null)}>
           <DialogHeader>
             <DialogTitle>Edit Order {editingOrder?.orderNumber}</DialogTitle>
-            <DialogDescription>Update fulfillment and COD payment status.</DialogDescription>
+            <DialogDescription>
+              Update fulfillment and{' '}
+              {editingOrder?.paymentMethod === 'PAYBRIDGE' ? 'PayBridge' : 'COD'} payment status.
+            </DialogDescription>
           </DialogHeader>
 
           {editingOrder && (
             <form onSubmit={editForm.handleSubmit(handleSaveOrder)} className="mt-4 space-y-4">
+              <StatusAlert message={modalError} />
               <div className="space-y-1.5">
                 <Label htmlFor="edit-order-status">Order Status</Label>
                 <Select
@@ -313,7 +331,11 @@ export default function AdminOrdersPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="edit-payment-status">COD Payment Status</Label>
+                <Label htmlFor="edit-payment-status">
+                  {editingOrder.paymentMethod === 'PAYBRIDGE'
+                    ? 'PayBridge Payment Status'
+                    : 'COD Payment Status'}
+                </Label>
                 <Select
                   id="edit-payment-status"
                   className="w-full"

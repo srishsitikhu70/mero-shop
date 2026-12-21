@@ -28,7 +28,7 @@ const revenueChartConfig = {
     color: '#10b981',
   },
   pending: {
-    label: 'Pending COD',
+    label: 'Pending Payments',
     color: '#f59e0b',
   },
 } satisfies ChartConfig;
@@ -84,7 +84,7 @@ export default function AdminDashboardPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-zinc-900">Dashboard</h1>
         <p className="mt-1 text-sm text-zinc-600">
-          Overview of revenue, COD orders, and low-stock inventory.
+          Overview of revenue, orders, and low-stock inventory.
         </p>
       </div>
 
@@ -111,7 +111,7 @@ export default function AdminDashboardPage() {
 
             <div className="rounded-2xl border border-zinc-200 bg-white p-5">
               <div className="flex items-center justify-between text-xs font-medium uppercase text-zinc-500">
-                <span>Pending COD</span>
+                <span>Pending Payments</span>
                 <Banknote className="h-4 w-4 text-amber-600" />
               </div>
               <p className="mt-2 text-2xl font-bold text-zinc-900">
@@ -141,7 +141,7 @@ export default function AdminDashboardPage() {
               <CardHeader>
                 <CardTitle className="text-base">Revenue (Last 7 Days)</CardTitle>
                 <CardDescription>
-                  Daily collected payments vs. pending COD totals
+                  Daily collected payments vs. pending payment totals
                 </CardDescription>
               </CardHeader>
               <CardContent>
