@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Package } from 'lucide-react';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { RoleGuard } from '@/components/RoleGuard';
 import { formatPrice } from '@/lib/catalog';
 import { cancelOrder, listMyOrders, type Order } from '@/lib/orders';
@@ -11,6 +12,8 @@ import { cancelOrder, listMyOrders, type Order } from '@/lib/orders';
 function OrdersContent() {
   const queryClient = useQueryClient();
   const [mutationError, setMutationError] = useState<string | null>(null);
+  const [cancellingOrder, setCancellingOrder] = useState<Order | null>(null);
+  const [cancelling, setCancelling] = useState(false);
 
   const ordersQuery = useQuery({
     queryKey: ['orders', 'mine'],
@@ -27,15 +30,22 @@ function OrdersContent() {
         ? 'Failed to load orders'
         : null);
 
-  async function handleCancel(orderId: number) {
+  async function handleConfirmCancel() {
+    if (!cancellingOrder) return;
     setMutationError(null);
+    setCancelling(true);
     try {
-      const updated = await cancelOrder(orderId);
+      const updated = await cancelOrder(cancellingOrder.id);
       queryClient.setQueryData<Order[]>(['orders', 'mine'], (prev) =>
         prev ? prev.map((o) => (o.id === updated.id ? updated : o)) : [updated],
       );
+      await queryClient.invalidateQueries({ queryKey: ['orders', updated.id] });
+      setCancellingOrder(null);
     } catch (err) {
       setMutationError(err instanceof Error ? err.message : 'Unable to cancel order');
+      setCancellingOrder(null);
+    } finally {
+      setCancelling(false);
     }
   }
 
@@ -123,8 +133,9 @@ function OrdersContent() {
                   {order.orderStatus === 'PENDING' && (
                     <button
                       type="button"
-                      onClick={() => void handleCancel(order.id)}
-                      className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
+                      disabled={cancelling && cancellingOrder?.id === order.id}
+                      onClick={() => setCancellingOrder(order)}
+                      className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
                     >
                       Cancel order
                     </button>
@@ -135,6 +146,25 @@ function OrdersContent() {
           </div>
         )}
       </main>
+
+      <ConfirmDialog
+        open={cancellingOrder !== null}
+        onOpenChange={(open) => {
+          if (!open) setCancellingOrder(null);
+        }}
+        title="Cancel Order"
+        description={
+          <>
+            Are you sure you want to cancel order{' '}
+            <span className="font-semibold text-zinc-900">{cancellingOrder?.orderNumber}</span>?
+            Reserved stock will be released.
+          </>
+        }
+        confirmLabel="Cancel Order"
+        loadingLabel="Cancelling..."
+        loading={cancelling}
+        onConfirm={handleConfirmCancel}
+      />
     </div>
   );
 }
