@@ -34,6 +34,7 @@ interface EditCustomerFormValues {
 export default function AdminCustomersPage() {
   const queryClient = useQueryClient();
   const [mutationError, setMutationError] = useState<string | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
 
   const [viewingCustomer, setViewingCustomer] = useState<AuthUser | null>(null);
   const [editingCustomer, setEditingCustomer] = useState<AuthUser | null>(null);
@@ -58,6 +59,7 @@ export default function AdminCustomersPage() {
         : null);
 
   function openEditDialog(customer: AuthUser) {
+    setModalError(null);
     setEditingCustomer(customer);
     editForm.reset({
       name: customer.name ?? '',
@@ -68,6 +70,7 @@ export default function AdminCustomersPage() {
   async function handleUpdateCustomer(values: EditCustomerFormValues) {
     if (!editingCustomer) return;
     setMutationError(null);
+    setModalError(null);
     try {
       const updated = await updateUserByAdmin(editingCustomer.id, {
         name: values.name,
@@ -78,7 +81,7 @@ export default function AdminCustomersPage() {
       );
       setEditingCustomer(null);
     } catch (err) {
-      setMutationError(err instanceof Error ? err.message : 'Failed to update customer');
+      setModalError(err instanceof Error ? err.message : 'Failed to update customer');
     }
   }
 
@@ -244,6 +247,7 @@ export default function AdminCustomersPage() {
           </DialogHeader>
 
           <form onSubmit={editForm.handleSubmit(handleUpdateCustomer)} className="mt-4 space-y-4">
+            <StatusAlert message={modalError} />
             <div className="space-y-1.5">
               <Label htmlFor="edit-customer-name">Name</Label>
               <Input

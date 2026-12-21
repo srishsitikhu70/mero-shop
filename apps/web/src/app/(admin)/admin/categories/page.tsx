@@ -6,6 +6,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { Eye, Pencil, Plus, Trash2 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ImageUploadField } from '@/components/ImageUploadField';
+import { StatusAlert } from '@/components/StatusAlert';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -34,6 +35,7 @@ interface CategoryFormValues {
 export default function AdminCategoriesPage() {
   const queryClient = useQueryClient();
   const [mutationError, setMutationError] = useState<string | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [viewingCategory, setViewingCategory] = useState<Category | null>(null);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
@@ -70,12 +72,14 @@ export default function AdminCategoriesPage() {
   }
 
   function openCreateDialog() {
+    setModalError(null);
     setEditingCategory(null);
     categoryForm.reset({ name: '', description: '', imageUrl: '' });
     setDialogOpen(true);
   }
 
   function openEditDialog(category: Category) {
+    setModalError(null);
     setEditingCategory(category);
     categoryForm.reset({
       name: category.name,
@@ -87,6 +91,7 @@ export default function AdminCategoriesPage() {
 
   async function handleSubmitCategory(values: CategoryFormValues) {
     setError(null);
+    setModalError(null);
     try {
       const payload = {
         name: values.name,
@@ -103,7 +108,7 @@ export default function AdminCategoriesPage() {
       categoryForm.reset();
       await loadCategories();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save category');
+      setModalError(err instanceof Error ? err.message : 'Failed to save category');
     }
   }
 
@@ -263,6 +268,7 @@ export default function AdminCategoriesPage() {
             onSubmit={categoryForm.handleSubmit(handleSubmitCategory)}
             className="mt-4 space-y-4"
           >
+            <StatusAlert message={modalError} />
             <div className="space-y-1.5">
               <Label htmlFor="cat-name">Category Name</Label>
               <Input
