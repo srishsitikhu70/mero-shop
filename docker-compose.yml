@@ -29,9 +29,10 @@ services:
     environment:
       NODE_ENV: development
       PORT: 4000
-      TSC_WATCHFILE: FixedPollingInterval
-      TSC_WATCHDIRECTORY: FixedPollingInterval
-      CHOKIDAR_USEPOLLING: "true"
+      # Enable polling only if file watching fails on your host OS (e.g. WSL2)
+      # TSC_WATCHFILE: FixedPollingInterval
+      # TSC_WATCHDIRECTORY: FixedPollingInterval
+      # CHOKIDAR_USEPOLLING: "true"
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-mero_shop_db}?schema=public
       ELASTICSEARCH_URL: http://elasticsearch:9200
     volumes:
@@ -54,8 +55,9 @@ services:
     environment:
       NODE_ENV: development
       NEXT_PUBLIC_API_URL: http://localhost:${BACKEND_PORT:-4000}
-      WATCHPACK_POLLING: "true"
-      CHOKIDAR_USEPOLLING: "true"
+      # Enable polling only if hot reload fails on your host OS (e.g. WSL2)
+      # WATCHPACK_POLLING: "true"
+      # CHOKIDAR_USEPOLLING: "true"
     command: pnpm dev --webpack -H 0.0.0.0
     volumes:
       - ./apps/web:/app/apps/web
@@ -72,7 +74,7 @@ services:
     environment:
       - discovery.type=single-node
       - xpack.security.enabled=false
-      - ES_JAVA_OPTS=-Xms256m -Xmx256m
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
     ports:
       - "${ES_PORT:-9200}:9200"
     volumes:
