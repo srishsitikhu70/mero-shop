@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -22,6 +21,16 @@ interface ContactFormValues {
 
 export default function ContactPage() {
   const [submitted, setSubmitted] = useState<ContactFormValues | null>(null);
+
+  const mailtoHref = submitted
+    ? `mailto:support@meroshop.com?subject=${encodeURIComponent(
+        submitted.subject,
+      )}&body=${encodeURIComponent(
+        `Name: ${submitted.name}\nEmail: ${submitted.email}${
+          submitted.productSlug ? `\nProduct: ${submitted.productSlug}` : ''
+        }\n\n${submitted.message}`,
+      )}`
+    : '';
 
   const productsQuery = useQuery({
     queryKey: ['products', { limit: 50 }],
@@ -101,22 +110,22 @@ export default function ContactPage() {
             {submitted ? (
               <div className="space-y-4 py-6 text-center">
                 <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" />
-                <h2 className="text-xl font-semibold text-zinc-900">Inquiry Received</h2>
+                <h2 className="text-xl font-semibold text-zinc-900">Inquiry Draft Ready</h2>
                 <p className="mx-auto max-w-md text-sm text-zinc-600">
-                  Thank you, <span className="font-medium text-zinc-900">{submitted.name}</span>.
-                  We have received your product question and will reply to{' '}
-                  <span className="font-medium text-zinc-900">{submitted.email}</span> shortly.
+                  Direct email delivery is not configured on the server yet. Click below to open
+                  your message in your email app and send it to{' '}
+                  <span className="font-medium text-zinc-900">support@meroshop.com</span>.
                 </p>
-                <div className="flex justify-center gap-3 pt-2">
-                  <Button type="button" variant="outline" onClick={() => setSubmitted(null)}>
-                    Send Another Message
-                  </Button>
-                  <Link
-                    href="/products"
+                <div className="flex flex-wrap justify-center gap-3 pt-2">
+                  <a
+                    href={mailtoHref}
                     className="inline-flex items-center rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800"
                   >
-                    Browse Products
-                  </Link>
+                    Open Email Draft
+                  </a>
+                  <Button type="button" variant="outline" onClick={() => setSubmitted(null)}>
+                    Edit / New Message
+                  </Button>
                 </div>
               </div>
             ) : (

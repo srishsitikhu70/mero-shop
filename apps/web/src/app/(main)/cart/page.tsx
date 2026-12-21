@@ -12,6 +12,8 @@ export default function CartPage() {
   const { items, error, updateQuantity, removeItem, clearError } = useCartStore();
 
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const shippingFee = subtotal >= 100 || subtotal === 0 ? 0 : 5;
+  const estimatedTotal = subtotal + shippingFee;
 
   return (
     <div className="bg-zinc-50">
@@ -104,20 +106,29 @@ export default function CartPage() {
                   <span>{formatPrice(subtotal)}</span>
                 </div>
                 <div className="flex justify-between text-zinc-600">
-                  <span>Payment Method</span>
-                  <span className="font-medium text-emerald-700">Cash on Delivery</span>
+                  <span>Shipping</span>
+                  <span>{shippingFee === 0 ? 'Free' : formatPrice(shippingFee)}</span>
+                </div>
+                <div className="flex justify-between text-zinc-600">
+                  <span>Payment Options</span>
+                  <span className="font-medium text-emerald-700">COD &amp; PayBridge</span>
                 </div>
               </div>
               <div className="mt-4 flex justify-between text-base font-bold text-zinc-900">
                 <span>Estimated Total</span>
-                <span>{formatPrice(subtotal)}</span>
+                <span>{formatPrice(estimatedTotal)}</span>
               </div>
+              {subtotal > 0 && subtotal < 100 && (
+                <p className="mt-2 text-xs text-zinc-500">
+                  Add {formatPrice(100 - subtotal)} more for free shipping.
+                </p>
+              )}
               <Link
                 href="/checkout"
                 className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 px-5 py-3 text-sm font-semibold text-white hover:bg-zinc-800"
               >
                 <Banknote className="h-4 w-4" />
-                Proceed to COD Checkout
+                Proceed to Checkout
               </Link>
             </div>
           </div>
