@@ -12,7 +12,10 @@ describe('AdminService', () => {
       findMany: ReturnType<typeof vi.fn>;
       findUnique: ReturnType<typeof vi.fn>;
       update: ReturnType<typeof vi.fn>;
+      updateMany: ReturnType<typeof vi.fn>;
+      delete: ReturnType<typeof vi.fn>;
     };
+    $transaction: ReturnType<typeof vi.fn>;
     productVariant: {
       findMany: ReturnType<typeof vi.fn>;
       findUnique: ReturnType<typeof vi.fn>;
@@ -34,7 +37,10 @@ describe('AdminService', () => {
         findMany: vi.fn(),
         findUnique: vi.fn(),
         update: vi.fn(),
+        updateMany: vi.fn(),
+        delete: vi.fn(),
       },
+      $transaction: vi.fn((cb: (tx: typeof prisma) => unknown) => cb(prisma)),
       productVariant: {
         findMany: vi.fn(),
         findUnique: vi.fn(),
@@ -100,5 +106,59 @@ describe('AdminService', () => {
 
     const updated = await service.markOrderPaymentStatus(1, PaymentStatus.PAID);
     expect(updated.paymentStatus).toBe(PaymentStatus.PAID);
+  });
+
+  it('restores stock when admin cancels a PENDING or CONFIRMED order', async () => {
+    prisma.order.findUnique
+      .mockResolvedValueOnce({
+        id: 5,
+        orderStatus: OrderStatus.CONFIRMED,
+        paymentStatus: PaymentStatus.PENDING,
+        items: [{ variantId: 7, quantity: 3 }],
+      })
+      .mockResolvedValueOnce({
+        id: 5,
+        orderStatus: OrderStatus.CANCELLED,
+        paymentStatus: PaymentStatus.FAILED,
+      });
+    prisma.order.updateMany.mockResolvedValue({ count: 1 });
+
+    const updated = await service.updateOrderStatus(5, OrderStatus.CANCELLED);
+    expect(prisma.productVariant.update).toHaveBeenCalledWith({
+      where: { id: 7 },
+      data: { stock: { increment: 3 } },
+    });
+    expect(updated?.orderStatus).toBe(OrderStatus.CANCELLED);
+  });
+
+  it('prevents deleting PAID orders and validates product prices/stock', async () => {
+    prisma.order.findUnique.mockResolvedValue({
+      id: 9,
+      orderStatus: OrderStatus.CONFIRMED,
+      paymentStatus: PaymentStatus.PAID,
+      items: [],
+    });
+
+    await expect(service.deleteOrder(9)).rejects.toThrow(BadRequestException);
+
+    await expect(
+      service.createProduct({
+        name: 'Bad',
+        description: 'Desc',
+        basePrice: 'abc',
+        categoryId: 1,
+        variants: [{ sku: 'S1', name: 'V1', price: 10, stock: 1 }],
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      service.createProduct({
+        name: 'Bad',
+        description: 'Desc',
+        basePrice: 10,
+        categoryId: 1,
+        variants: [{ sku: 'S1', name: 'V1', price: 10, stock: 1.5 }],
+      }),
+    ).rejects.toThrow(BadRequestException);
   });
 });
