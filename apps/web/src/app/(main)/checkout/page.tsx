@@ -115,11 +115,11 @@ function CheckoutContent() {
           deliveryNotes: values.deliveryNotes.trim() || undefined,
           paymentMethod,
         });
-        clearLocalCart();
         if (paymentMethod === 'PAYBRIDGE' && order.checkoutUrl) {
           window.location.assign(order.checkoutUrl);
           return;
         }
+        clearLocalCart();
         setGuestOrder(order);
         return;
       }
@@ -130,11 +130,11 @@ function CheckoutContent() {
         deliveryNotes: values.deliveryNotes.trim() || undefined,
         paymentMethod,
       });
-      clearLocalCart();
       if (paymentMethod === 'PAYBRIDGE' && order.checkoutUrl) {
         window.location.assign(order.checkoutUrl);
         return;
       }
+      clearLocalCart();
       router.replace(`/orders/${order.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Checkout failed');
@@ -177,7 +177,7 @@ function CheckoutContent() {
               <CheckCircle2 className="mt-0.5 h-7 w-7 text-emerald-600" />
               <div>
                 <h2 className="text-2xl font-bold text-zinc-900">
-                  Order {guestOrder.orderNumber} Confirmed
+                  Order {guestOrder.orderNumber} Placed
                 </h2>
                 <p className="mt-1 text-sm text-zinc-600">
                   Status: <span className="font-semibold text-zinc-900">{guestOrder.orderStatus}</span>{' '}
@@ -299,33 +299,45 @@ function CheckoutContent() {
                     <Input
                       type="text"
                       placeholder="Enter your full name"
-                      {...register('fullName', { required: selectedAddressId === 'new' })}
+                      {...register('fullName', {
+                        validate: (v) => selectedAddressId !== 'new' || v.trim().length > 0,
+                      })}
                     />
                     <Input
                       type="tel"
                       placeholder="Enter your phone number"
-                      {...register('phone', { required: selectedAddressId === 'new' })}
+                      {...register('phone', {
+                        validate: (v) => selectedAddressId !== 'new' || v.trim().length > 0,
+                      })}
                     />
                     <Input
                       type="text"
                       placeholder="Enter your street address"
                       className="sm:col-span-2"
-                      {...register('street', { required: selectedAddressId === 'new' })}
+                      {...register('street', {
+                        validate: (v) => selectedAddressId !== 'new' || v.trim().length > 0,
+                      })}
                     />
                     <Input
                       type="text"
                       placeholder="Enter your city"
-                      {...register('city', { required: selectedAddressId === 'new' })}
+                      {...register('city', {
+                        validate: (v) => selectedAddressId !== 'new' || v.trim().length > 0,
+                      })}
                     />
                     <Input
                       type="text"
                       placeholder="Enter your state / province"
-                      {...register('state', { required: selectedAddressId === 'new' })}
+                      {...register('state', {
+                        validate: (v) => selectedAddressId !== 'new' || v.trim().length > 0,
+                      })}
                     />
                     <Input
                       type="text"
                       placeholder="Enter your postal code"
-                      {...register('postalCode', { required: selectedAddressId === 'new' })}
+                      {...register('postalCode', {
+                        validate: (v) => selectedAddressId !== 'new' || v.trim().length > 0,
+                      })}
                     />
                   </div>
                 )}

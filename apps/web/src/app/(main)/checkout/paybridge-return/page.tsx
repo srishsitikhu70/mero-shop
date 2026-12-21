@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Suspense } from 'react';
+import { Suspense, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, Loader2, XCircle } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import { formatPrice } from '@/lib/catalog';
 import { verifyPayBridgeOrder } from '@/lib/orders';
+import { useCartStore } from '@/store/cart';
 
 export default function PayBridgeReturnPage() {
   return (
@@ -33,6 +34,8 @@ function PayBridgeReturnContent() {
 
   const isValidOrderId = Number.isInteger(orderId) && orderId > 0;
 
+  const clearLocalCart = useCartStore((s) => s.clearLocalCart);
+
   const {
     data: order,
     isLoading,
@@ -43,6 +46,12 @@ function PayBridgeReturnContent() {
     enabled: isValidOrderId,
     retry: false,
   });
+
+  useEffect(() => {
+    if (order?.paymentStatus === 'PAID') {
+      clearLocalCart();
+    }
+  }, [order?.paymentStatus, clearLocalCart]);
 
   if (!isValidOrderId) {
     return (
@@ -135,14 +144,14 @@ function PayBridgeReturnContent() {
         </div>
 
         <div className="mt-6 flex flex-wrap gap-3">
-          {order.userId ? (
+          {!order.isGuest ? (
             <Link href={`/orders/${order.id}`} className={buttonVariants()}>
               View Order Details
             </Link>
           ) : null}
           <Link
             href="/products"
-            className={buttonVariants({ variant: order.userId ? 'outline' : 'default' })}
+            className={buttonVariants({ variant: !order.isGuest ? 'outline' : 'default' })}
           >
             Continue Shopping
           </Link>

@@ -65,11 +65,21 @@ export async function guestCheckoutOrder(payload: {
   return data;
 }
 
+export interface PayBridgeVerifyResponse {
+  id: number;
+  orderNumber: string;
+  paymentMethod: PaymentMethodOption;
+  paymentStatus: PaymentStatus;
+  orderStatus: OrderStatus;
+  total: string | number;
+  isGuest: boolean;
+}
+
 export async function verifyPayBridgeOrder(payload: {
   orderId: number;
   sessionId?: string;
-}): Promise<Order> {
-  const { data } = await api.post<Order>('/orders/paybridge/verify', payload);
+}): Promise<PayBridgeVerifyResponse> {
+  const { data } = await api.post<PayBridgeVerifyResponse>('/orders/paybridge/verify', payload);
   return data;
 }
 
