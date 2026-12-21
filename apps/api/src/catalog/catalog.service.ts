@@ -30,15 +30,18 @@ export class CatalogService {
       orderBy: { name: 'asc' },
       include: {
         _count: {
-          select: { products: true },
+          select: { products: { where: { isActive: true } } },
         },
       },
     });
   }
 
   async listProducts(query: ListProductsQuery) {
-    const page = Math.max(1, Number(query.page) || 1);
-    const limit = Math.min(50, Math.max(1, Number(query.limit) || 12));
+    const rawPage = Number(query.page);
+    const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
+    const rawLimit = Number(query.limit);
+    const limit =
+      Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.min(50, Math.floor(rawLimit)) : 12;
     const skip = (page - 1) * limit;
 
     const where: Prisma.ProductWhereInput = {
@@ -58,11 +61,18 @@ export class CatalogService {
     }
 
     const minPrice =
-      query.minPrice !== undefined && !Number.isNaN(query.minPrice) ? query.minPrice : undefined;
+      query.minPrice !== undefined && Number.isFinite(query.minPrice) && query.minPrice >= 0
+        ? query.minPrice
+        : undefined;
     const maxPrice =
-      query.maxPrice !== undefined && !Number.isNaN(query.maxPrice) ? query.maxPrice : undefined;
+      query.maxPrice !== undefined && Number.isFinite(query.maxPrice) && query.maxPrice >= 0
+        ? query.maxPrice
+        : undefined;
     const minRating =
-      query.minRating !== undefined && !Number.isNaN(query.minRating) && query.minRating >= 1
+      query.minRating !== undefined &&
+      Number.isFinite(query.minRating) &&
+      query.minRating >= 1 &&
+      query.minRating <= 5
         ? query.minRating
         : undefined;
 
@@ -103,6 +113,8 @@ export class CatalogService {
           search: term,
           category: query.category,
           sort: query.sort,
+          featured: query.featured,
+          flashSale: query.flashSale,
           minPrice,
           maxPrice,
           page,
@@ -121,7 +133,12 @@ export class CatalogService {
           }
 
           const matched = await this.prisma.product.findMany({
-            where: { id: { in: esResult.ids }, isActive: true },
+            where: {
+              id: { in: esResult.ids },
+              isActive: true,
+              ...(query.featured ? { isFeatured: true } : {}),
+              ...(query.flashSale ? { isFlashSale: true } : {}),
+            },
             include: {
               category: true,
               variants: { orderBy: { id: 'asc' } },

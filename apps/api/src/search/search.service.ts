@@ -9,6 +9,8 @@ export interface SearchableProduct {
   description: string;
   basePrice: unknown;
   isActive: boolean;
+  isFeatured?: boolean;
+  isFlashSale?: boolean;
   createdAt: Date;
   category?: {
     name: string;
@@ -54,11 +56,12 @@ export class SearchService implements OnModuleInit {
         const ok = await this.ensureIndex();
         if (!ok) return false;
         const countRes = await fetch(`${this.baseUrl}/${PRODUCTS_INDEX}/_count`);
-        if (countRes.ok) {
-          const body = (await countRes.json()) as { count?: number };
-          if ((body.count ?? 0) === 0) {
-            await this.reindexAll();
-          }
+        if (!countRes.ok) {
+          return false;
+        }
+        const body = (await countRes.json()) as { count?: number };
+        if ((body.count ?? 0) === 0) {
+          await this.reindexAll();
         }
         this.indexed = true;
         return true;
@@ -96,6 +99,8 @@ export class SearchService implements OnModuleInit {
             categorySlug: { type: 'keyword' },
             basePrice: { type: 'float' },
             isActive: { type: 'boolean' },
+            isFeatured: { type: 'boolean' },
+            isFlashSale: { type: 'boolean' },
             createdAt: { type: 'date' },
           },
         },
@@ -108,7 +113,7 @@ export class SearchService implements OnModuleInit {
     if (!this.baseUrl) return;
     try {
       await this.ensureIndex();
-      await fetch(`${this.baseUrl}/${PRODUCTS_INDEX}/_doc/${product.id}?refresh=wait_for`, {
+      const res = await fetch(`${this.baseUrl}/${PRODUCTS_INDEX}/_doc/${product.id}?refresh=wait_for`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -120,9 +125,14 @@ export class SearchService implements OnModuleInit {
           categorySlug: product.category?.slug ?? '',
           basePrice: Number(product.basePrice),
           isActive: product.isActive,
+          isFeatured: Boolean(product.isFeatured),
+          isFlashSale: Boolean(product.isFlashSale),
           createdAt: product.createdAt,
         }),
       });
+      if (!res.ok) {
+        this.logger.warn(`Failed to index product ${product.id}: status ${res.status}`);
+      }
     } catch (err) {
       this.logger.warn(
         `Failed to index product ${product.id}: ${err instanceof Error ? err.message : String(err)}`,
@@ -133,9 +143,12 @@ export class SearchService implements OnModuleInit {
   async deleteProduct(productId: number): Promise<void> {
     if (!this.baseUrl) return;
     try {
-      await fetch(`${this.baseUrl}/${PRODUCTS_INDEX}/_doc/${productId}?refresh=wait_for`, {
+      const res = await fetch(`${this.baseUrl}/${PRODUCTS_INDEX}/_doc/${productId}?refresh=wait_for`, {
         method: 'DELETE',
       });
+      if (!res.ok && res.status !== 404) {
+        this.logger.warn(`Failed to remove product ${productId} from index: status ${res.status}`);
+      }
     } catch (err) {
       this.logger.warn(
         `Failed to remove product ${productId} from index: ${
@@ -154,9 +167,7 @@ export class SearchService implements OnModuleInit {
       include: { category: true },
     });
 
-    if (products.length === 0) {
-      return { indexed: 0 };
-    }
+    const activeIds = new Set(products.map((p) => String(p.id)));
 
     const lines: string[] = [];
     for (const p of products) {
@@ -171,19 +182,41 @@ export class SearchService implements OnModuleInit {
           categorySlug: p.category?.slug ?? '',
           basePrice: Number(p.basePrice),
           isActive: p.isActive,
+          isFeatured: Boolean(p.isFeatured),
+          isFlashSale: Boolean(p.isFlashSale),
           createdAt: p.createdAt,
         }),
       );
     }
 
-    const res = await fetch(`${this.baseUrl}/_bulk?refresh=wait_for`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-ndjson' },
-      body: `${lines.join('\n')}\n`,
-    });
+    if (lines.length > 0) {
+      const res = await fetch(`${this.baseUrl}/_bulk?refresh=wait_for`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-ndjson' },
+        body: `${lines.join('\n')}\n`,
+      });
 
-    if (!res.ok) {
-      throw new Error(`Elasticsearch bulk index failed with status ${res.status}`);
+      if (!res.ok) {
+        throw new Error(`Elasticsearch bulk index failed with status ${res.status}`);
+      }
+    }
+
+    try {
+      const deleteQuery =
+        activeIds.size === 0
+          ? { query: { match_all: {} } }
+          : { query: { bool: { must_not: [{ ids: { values: Array.from(activeIds) } }] } } };
+      await fetch(`${this.baseUrl}/${PRODUCTS_INDEX}/_delete_by_query?refresh=true`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(deleteQuery),
+      });
+    } catch (err) {
+      this.logger.warn(
+        `Failed to prune orphaned Elasticsearch docs: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
     }
 
     return { indexed: products.length };
@@ -193,6 +226,8 @@ export class SearchService implements OnModuleInit {
     search: string;
     category?: string;
     sort?: 'newest' | 'price_asc' | 'price_desc';
+    featured?: boolean;
+    flashSale?: boolean;
     minPrice?: number;
     maxPrice?: number;
     page: number;
@@ -204,6 +239,12 @@ export class SearchService implements OnModuleInit {
     if (!term) return null;
 
     const filter: Array<Record<string, unknown>> = [{ term: { isActive: true } }];
+    if (params.featured) {
+      filter.push({ term: { isFeatured: true } });
+    }
+    if (params.flashSale) {
+      filter.push({ term: { isFlashSale: true } });
+    }
     if (params.category && params.category.trim().length > 0) {
       filter.push({ term: { categorySlug: params.category.trim() } });
     }
@@ -230,6 +271,41 @@ export class SearchService implements OnModuleInit {
     const escapedWildcard = term
       .toLowerCase()
       .replace(/([*?\\])/g, '\\$1');
+    const isSingleWord = !/\s/.test(term);
+
+    const shouldClauses: Array<Record<string, unknown>> = [
+      {
+        multi_match: {
+          query: term,
+          fields: ['name^3', 'categoryName^2', 'description'],
+          fuzziness: 'AUTO',
+          prefix_length: 1,
+          ...(isSingleWord ? {} : { operator: 'and' }),
+        },
+      },
+    ];
+
+    if (isSingleWord) {
+      shouldClauses.push(
+        {
+          wildcard: {
+            name: {
+              value: `*${escapedWildcard}*`,
+              case_insensitive: true,
+              boost: 2,
+            },
+          },
+        },
+        {
+          wildcard: {
+            description: {
+              value: `*${escapedWildcard}*`,
+              case_insensitive: true,
+            },
+          },
+        },
+      );
+    }
 
     const payload = JSON.stringify({
       from,
@@ -239,33 +315,7 @@ export class SearchService implements OnModuleInit {
           must: [
             {
               bool: {
-                should: [
-                  {
-                    multi_match: {
-                      query: term,
-                      fields: ['name^3', 'categoryName^2', 'description'],
-                      fuzziness: 'AUTO',
-                      prefix_length: 1,
-                    },
-                  },
-                  {
-                    wildcard: {
-                      name: {
-                        value: `*${escapedWildcard}*`,
-                        case_insensitive: true,
-                        boost: 2,
-                      },
-                    },
-                  },
-                  {
-                    wildcard: {
-                      description: {
-                        value: `*${escapedWildcard}*`,
-                        case_insensitive: true,
-                      },
-                    },
-                  },
-                ],
+                should: shouldClauses,
                 minimum_should_match: 1,
               },
             },
