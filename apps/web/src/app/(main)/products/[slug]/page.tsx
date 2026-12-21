@@ -34,6 +34,7 @@ function ProductDetailContent() {
 
   const [selectedVariantOverride, setSelectedVariantOverride] = useState<ProductVariant | null>(null);
   const [selectedImage, setSelectedImage] = useState(0);
+  const [preferGalleryImage, setPreferGalleryImage] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [addedNotice, setAddedNotice] = useState(false);
 
@@ -96,13 +97,15 @@ function ProductDetailContent() {
 
   function handleSelectVariant(variant: ProductVariant) {
     setSelectedVariantOverride(variant);
+    setPreferGalleryImage(false);
     setQuantity((prev) => Math.max(1, Math.min(prev, variant.stock || 1)));
     setAddedNotice(false);
   }
 
   async function handleAddToCart() {
     if (!product || !selectedVariant || maxStock === 0) return;
-    await addItem({
+    setAddedNotice(false);
+    const ok = await addItem({
       variantId: selectedVariant.id,
       productId: product.id,
       productName: product.name,
@@ -111,10 +114,12 @@ function ProductDetailContent() {
       sku: selectedVariant.sku,
       price: Number(selectedVariant.price),
       stock: selectedVariant.stock,
-      image: selectedVariant.ImageUrl ?? product.images[0] ?? null,
+      image: selectedVariant.ImageUrl?.trim() || product.images.find(Boolean) || null,
       quantity,
     });
-    setAddedNotice(true);
+    if (ok) {
+      setAddedNotice(true);
+    }
   }
 
   return (
@@ -141,9 +146,9 @@ function ProductDetailContent() {
               <div className="relative aspect-square overflow-hidden rounded-2xl border border-zinc-200 bg-white">
                 <Image
                   src={
-                    selectedVariant?.ImageUrl ??
-                    product.images[selectedImage] ??
-                    product.images[0] ??
+                    (!preferGalleryImage && selectedVariant?.ImageUrl?.trim()) ||
+                    product.images[selectedImage]?.trim() ||
+                    product.images.find((url) => url.trim().length > 0) ||
                     'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&q=80'
                   }
                   alt={product.name}
@@ -152,20 +157,27 @@ function ProductDetailContent() {
                   className="object-cover"
                 />
               </div>
-              {product.images.length > 1 && (
+              {product.images.filter((img) => img.trim().length > 0).length > 1 && (
                 <div className="flex gap-3">
-                  {product.images.map((img, idx) => (
-                    <button
-                      key={img}
-                      type="button"
-                      onClick={() => setSelectedImage(idx)}
-                      className={`relative h-20 w-20 overflow-hidden rounded-xl border-2 ${
-                        selectedImage === idx ? 'border-zinc-900' : 'border-transparent'
-                      }`}
-                    >
-                      <Image src={img} alt="" fill sizes="80px" className="object-cover" />
-                    </button>
-                  ))}
+                  {product.images.map((img, idx) =>
+                    img.trim() ? (
+                      <button
+                        key={`${img}-${idx}`}
+                        type="button"
+                        onClick={() => {
+                          setSelectedImage(idx);
+                          setPreferGalleryImage(true);
+                        }}
+                        className={`relative h-20 w-20 overflow-hidden rounded-xl border-2 ${
+                          (preferGalleryImage || !selectedVariant?.ImageUrl) && selectedImage === idx
+                            ? 'border-zinc-900'
+                            : 'border-transparent'
+                        }`}
+                      >
+                        <Image src={img} alt="" fill sizes="80px" className="object-cover" />
+                      </button>
+                    ) : null,
+                  )}
                 </div>
               )}
             </div>
@@ -268,7 +280,7 @@ function ProductDetailContent() {
 
               <div className="mt-6 flex items-center gap-3 rounded-xl bg-zinc-50 p-4 text-sm text-zinc-700">
                 <Banknote className="h-5 w-5 shrink-0 text-emerald-700" />
-                <span>Pay with Cash on Delivery when your order arrives.</span>
+                <span>Pay with Cash on Delivery or online via PayBridge at checkout.</span>
               </div>
             </div>
           </div>
@@ -343,7 +355,7 @@ function ProductDetailContent() {
                 <div>
                   <h2 className="text-lg font-semibold text-zinc-900">Customer Reviews</h2>
                   <p className="text-xs text-zinc-500">
-                    Verified ratings and comments from shoppers
+                    Ratings and comments from shoppers
                   </p>
                 </div>
                 <StarRating
