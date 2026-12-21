@@ -28,11 +28,6 @@ function readStoredTheme(scope: ThemeScope): ThemeMode {
   return 'system';
 }
 
-function getSystemDark(): boolean {
-  if (typeof window === 'undefined') return false;
-  return window.matchMedia('(prefers-color-scheme: dark)').matches;
-}
-
 interface ThemeContextValue {
   scope: ThemeScope;
   theme: ThemeMode;
@@ -54,19 +49,10 @@ function ScopeSync({ onScopeChange }: { onScopeChange: (scope: ThemeScope) => vo
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [scope, setScope] = useState<ThemeScope>(() =>
-    typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')
-      ? 'admin'
-      : 'storefront',
-  );
-
-  const [storefrontTheme, setStorefrontTheme] = useState<ThemeMode>(() =>
-    readStoredTheme('storefront'),
-  );
-  const [adminTheme, setAdminTheme] = useState<ThemeMode>(() =>
-    readStoredTheme('admin'),
-  );
-  const [systemDark, setSystemDark] = useState<boolean>(() => getSystemDark());
+  const [scope, setScope] = useState<ThemeScope>('storefront');
+  const [storefrontTheme, setStorefrontTheme] = useState<ThemeMode>('system');
+  const [adminTheme, setAdminTheme] = useState<ThemeMode>('system');
+  const [systemDark, setSystemDark] = useState<boolean>(false);
 
   const theme = scope === 'admin' ? adminTheme : storefrontTheme;
   const resolvedTheme: 'light' | 'dark' =
@@ -74,6 +60,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)');
+    queueMicrotask(() => {
+      setScope(window.location.pathname.startsWith('/admin') ? 'admin' : 'storefront');
+      setStorefrontTheme(readStoredTheme('storefront'));
+      setAdminTheme(readStoredTheme('admin'));
+      setSystemDark(media.matches);
+    });
     const onChange = (event: MediaQueryListEvent) => {
       setSystemDark(event.matches);
     };
