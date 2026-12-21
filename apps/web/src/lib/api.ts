@@ -35,11 +35,22 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+export class ApiError extends Error {
+  status?: number;
+
+  constructor(message: string, status?: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
 api.interceptors.response.use(
   (response) => response,
   (error: AxiosError<{ message?: string | string[] }>) => {
     const status = error.response?.status;
-    if (status === 401) {
+    const hadAuthHeader = Boolean(error.config?.headers?.Authorization);
+    if (status === 401 && hadAuthHeader) {
       clearToken();
     }
 
@@ -48,6 +59,6 @@ api.interceptors.response.use(
       ? rawMessage.join(', ')
       : rawMessage ?? (status ? `Request failed (${status})` : error.message || 'Request failed');
 
-    return Promise.reject(new Error(message));
+    return Promise.reject(new ApiError(message, status));
   },
 );

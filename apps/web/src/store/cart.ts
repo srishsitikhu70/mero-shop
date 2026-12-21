@@ -37,10 +37,10 @@ interface CartState {
   items: CartItemEntry[];
   error: string | null;
   clearError: () => void;
-  addItem: (item: CartItemEntry) => Promise<void>;
+  addItem: (item: CartItemEntry) => Promise<boolean>;
   updateQuantity: (variantId: number, quantity: number) => Promise<void>;
   removeItem: (variantId: number) => Promise<void>;
-  syncWithServer: () => Promise<void>;
+  syncWithServer: (options?: { merge?: boolean }) => Promise<void>;
   clearLocalCart: () => void;
 }
 
@@ -77,10 +77,11 @@ export const useCartStore = create<CartState>()(
               quantity: incoming.quantity,
             });
             set({ items: mapServerItems(data) });
+            return true;
           } catch (err) {
             set({ error: err instanceof Error ? err.message : 'Unable to add item' });
+            return false;
           }
-          return;
         }
 
         const current = get().items;
@@ -91,7 +92,7 @@ export const useCartStore = create<CartState>()(
           set({
             error: `Only ${incoming.stock} unit(s) available for ${incoming.productName}`,
           });
-          return;
+          return false;
         }
 
         if (existing) {
@@ -103,6 +104,7 @@ export const useCartStore = create<CartState>()(
         } else {
           set({ items: [...current, incoming] });
         }
+        return true;
       },
 
       updateQuantity: async (variantId, quantity) => {
@@ -157,20 +159,26 @@ export const useCartStore = create<CartState>()(
         set({ items: get().items.filter((i) => i.variantId !== variantId) });
       },
 
-      syncWithServer: async () => {
+      syncWithServer: async (options) => {
         const token = getStoredToken();
         if (!token) return;
 
-        const guestItems = get().items.map((i) => ({
-          variantId: i.variantId,
-          quantity: i.quantity,
-        }));
+        const shouldMerge = options?.merge === true;
 
         try {
-          const { data } = await api.post<ServerCartResponse>('/cart/merge', {
-            items: guestItems,
-          });
-          set({ items: mapServerItems(data), error: null });
+          if (shouldMerge) {
+            const guestItems = get().items.map((i) => ({
+              variantId: i.variantId,
+              quantity: i.quantity,
+            }));
+            const { data } = await api.post<ServerCartResponse>('/cart/merge', {
+              items: guestItems,
+            });
+            set({ items: mapServerItems(data), error: null });
+          } else {
+            const { data } = await api.get<ServerCartResponse>('/cart');
+            set({ items: mapServerItems(data), error: null });
+          }
         } catch {
           // Keep local state if sync fails
         }
