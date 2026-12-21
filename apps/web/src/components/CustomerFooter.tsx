@@ -20,7 +20,7 @@ export function CustomerFooter() {
             <BrandLogo size="sm" />
           </Link>
           <p className="text-xs text-zinc-500">
-            Cash on Delivery e-commerce storefront. Prices shown in Nepalese Rupees (Rs.).
+            Cash on Delivery &amp; PayBridge storefront. Prices shown in Nepalese Rupees (Rs.).
           </p>
         </div>
 
@@ -36,6 +36,9 @@ export function CustomerFooter() {
           </Link>
           <Link href="/account" className="hover:text-zinc-900">
             Account
+          </Link>
+          <Link href="/contact" className="hover:text-zinc-900">
+            Contact
           </Link>
         </nav>
 

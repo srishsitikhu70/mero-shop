@@ -25,7 +25,7 @@ export function PortalHeader({ title }: { title: string }) {
             className="inline-flex items-center gap-2 text-lg font-semibold text-zinc-900"
           >
             <Store className="h-5 w-5" />
-            X-Commerce
+            Mero Shop
           </Link>
           <span className="text-zinc-300">/</span>
           <span className="text-sm font-medium text-zinc-700">{title}</span>

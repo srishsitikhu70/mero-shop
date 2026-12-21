@@ -49,7 +49,7 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-zinc-50 px-4">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle className="text-2xl">Sign in to X-Commerce</CardTitle>
+          <CardTitle className="text-2xl">Sign in to Mero Shop</CardTitle>
           <CardDescription>
             Customers, staff, and administrators sign in here.
           </CardDescription>
