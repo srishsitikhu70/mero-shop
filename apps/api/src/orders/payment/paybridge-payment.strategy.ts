@@ -1,4 +1,4 @@
-import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PayBridgeNP } from '@paybridge-np/sdk';
 import { PaymentMethod, PaymentStatus } from '../../generated/prisma/enums.js';
@@ -27,6 +27,13 @@ export class PayBridgePaymentStrategy implements PaymentStrategy {
     };
   }
 
+  assertConfigured(): void {
+    const apiKey = this.configService.get<string>('PAYBRIDGENP_API_KEY')?.trim();
+    if (!apiKey) {
+      throw new ServiceUnavailableException('PayBridgeNP is not configured on the server');
+    }
+  }
+
   private getClient(): PayBridgeNP {
     const apiKey = this.configService.get<string>('PAYBRIDGENP_API_KEY')?.trim();
     if (!apiKey) {
@@ -46,7 +53,10 @@ export class PayBridgePaymentStrategy implements PaymentStrategy {
       this.configService.get<string>('FRONTEND_URL')?.trim() || 'http://localhost:3000'
     ).replace(/\/+$/, '');
 
-    const amountPaisa = Math.max(100, Math.round(params.totalNpr * 100));
+    const amountPaisa = Math.round(params.totalNpr * 100);
+    if (!Number.isFinite(amountPaisa) || amountPaisa < 100) {
+      throw new BadRequestException('Minimum order total for PayBridge payment is Rs. 1.00');
+    }
 
     const session = await client.checkout.create(
       {

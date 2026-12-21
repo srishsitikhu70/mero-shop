@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import {
   BadRequestException,
   ForbiddenException,
@@ -67,40 +68,58 @@ export class OrdersService {
 
   async checkout(userId: number, dto: CheckoutDto) {
     const requestedMethod = dto?.paymentMethod ?? PaymentMethod.COD;
+    if (requestedMethod === PaymentMethod.PAYBRIDGE) {
+      this.payBridgeStrategy?.assertConfigured?.();
+    }
 
-    const { order, resolvedAddress } = await this.prisma.$transaction(async (tx) => {
-      const cart = await tx.cart.findUnique({
-        where: { userId },
-        include: {
-          items: {
-            include: {
-              variant: {
-                include: { product: true },
+    const { order, resolvedAddress, cartId, cartItemsSnapshot } = await this.prisma.$transaction(
+      async (tx) => {
+        const cart = await tx.cart.findUnique({
+          where: { userId },
+          include: {
+            items: {
+              include: {
+                variant: {
+                  include: { product: true },
+                },
               },
             },
           },
-        },
-      });
+        });
 
-      if (!cart || cart.items.length === 0) {
-        throw new BadRequestException('Your cart is empty');
-      }
+        if (!cart || cart.items.length === 0) {
+          throw new BadRequestException('Your cart is empty');
+        }
 
-      const addr = await this.resolveShippingAddress(tx, userId, dto);
-      const created = await this.createOrderFromItems(tx, {
-        userId,
-        items: cart.items,
-        shippingAddress: addr,
-        deliveryNotes: dto?.deliveryNotes,
-        paymentMethod: requestedMethod,
-      });
+        const addr = await this.resolveShippingAddress(tx, userId, dto);
+        const created = await this.createOrderFromItems(tx, {
+          userId,
+          items: cart.items,
+          shippingAddress: addr,
+          deliveryNotes: dto?.deliveryNotes,
+          paymentMethod: requestedMethod,
+        });
 
-      await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
+        await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
 
-      return { order: created, resolvedAddress: addr };
-    });
+        return {
+          order: created,
+          resolvedAddress: addr,
+          cartId: cart.id,
+          cartItemsSnapshot: cart.items.map((item) => ({
+            variantId: item.variantId,
+            quantity: item.quantity,
+          })),
+        };
+      },
+    );
 
-    return this.attachCheckoutSessionIfNeeded(order, requestedMethod, resolvedAddress);
+    return this.attachCheckoutSessionIfNeeded(
+      order,
+      requestedMethod,
+      resolvedAddress,
+      { cartId, cartItemsSnapshot },
+    );
   }
 
   async guestCheckout(dto: GuestCheckoutDto) {
@@ -123,6 +142,9 @@ export class OrdersService {
 
     const resolvedAddress = this.validateShippingAddress(dto?.shippingAddress);
     const requestedMethod = dto?.paymentMethod ?? PaymentMethod.COD;
+    if (requestedMethod === PaymentMethod.PAYBRIDGE) {
+      this.payBridgeStrategy?.assertConfigured?.();
+    }
 
     const order = await this.prisma.$transaction(async (tx) => {
       const variantIds = Array.from(mergedQuantities.keys());
@@ -159,6 +181,10 @@ export class OrdersService {
       throw new BadRequestException('PayBridge payment strategy is not available');
     }
 
+    if (!Number.isInteger(orderId) || orderId <= 0) {
+      throw new BadRequestException('Valid orderId is required');
+    }
+
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
       include: { items: true },
@@ -169,11 +195,19 @@ export class OrdersService {
     if (order.paymentMethod !== PaymentMethod.PAYBRIDGE) {
       throw new BadRequestException('Order does not use PayBridge payment');
     }
+    if (order.orderStatus === OrderStatus.CANCELLED) {
+      throw new BadRequestException('Cannot verify payment for a cancelled order');
+    }
     if (order.paymentStatus === PaymentStatus.PAID) {
-      return order;
+      return this.formatVerificationResponse(order);
     }
 
-    const resolvedSessionId = sessionId?.trim() || order.paymentSessionId;
+    const suppliedSessionId = typeof sessionId === 'string' ? sessionId.trim() : '';
+    if (suppliedSessionId && order.paymentSessionId && suppliedSessionId !== order.paymentSessionId) {
+      throw new BadRequestException('PayBridge session does not match this order');
+    }
+
+    const resolvedSessionId = order.paymentSessionId || suppliedSessionId;
     if (!resolvedSessionId) {
       throw new BadRequestException('Missing PayBridge session ID');
     }
@@ -183,12 +217,17 @@ export class OrdersService {
       throw new BadRequestException(`Payment not completed (status: ${session.status})`);
     }
 
+    const metadataOrderId = (session as { metadata?: Record<string, unknown> }).metadata?.orderId;
+    if (metadataOrderId !== undefined && String(metadataOrderId) !== String(order.id)) {
+      throw new BadRequestException('PayBridge session does not belong to this order');
+    }
+
     const expectedAmountPaisa = Math.round(Number(order.total) * 100);
     if (session.amount !== expectedAmountPaisa) {
       throw new BadRequestException('Payment amount mismatch');
     }
 
-    return this.prisma.order.update({
+    const updated = await this.prisma.order.update({
       where: { id: order.id },
       data: {
         paymentStatus: PaymentStatus.PAID,
@@ -198,21 +237,59 @@ export class OrdersService {
       },
       include: { items: true },
     });
+
+    return this.formatVerificationResponse(updated);
+  }
+
+  private formatVerificationResponse(order: {
+    id: number;
+    orderNumber: string;
+    userId: number | null;
+    paymentMethod: PaymentMethod;
+    paymentStatus: PaymentStatus;
+    orderStatus: OrderStatus;
+    total: Prisma.Decimal | string | number;
+  }) {
+    return {
+      id: order.id,
+      orderNumber: order.orderNumber,
+      paymentMethod: order.paymentMethod,
+      paymentStatus: order.paymentStatus,
+      orderStatus: order.orderStatus,
+      total: order.total,
+      isGuest: order.userId === null,
+    };
   }
 
   private async attachCheckoutSessionIfNeeded<
-    T extends { id: number; orderNumber: string; total: unknown },
-  >(order: T, method: PaymentMethod, shippingAddress: ShippingAddressInput) {
+    T extends {
+      id: number;
+      orderNumber: string;
+      total: unknown;
+      items?: Array<{ variantId: number; quantity: number }>;
+    },
+  >(
+    order: T,
+    method: PaymentMethod,
+    shippingAddress: ShippingAddressInput,
+    cartRestore?: { cartId: number; cartItemsSnapshot: Array<{ variantId: number; quantity: number }> },
+  ) {
     if (method !== PaymentMethod.PAYBRIDGE || !this.payBridgeStrategy) {
       return order;
     }
 
-    const session = await this.payBridgeStrategy.createCheckoutSession({
-      orderId: order.id,
-      orderNumber: order.orderNumber,
-      totalNpr: Number(order.total),
-      shippingAddress,
-    });
+    let session: { sessionId: string; checkoutUrl: string };
+    try {
+      session = await this.payBridgeStrategy.createCheckoutSession({
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        totalNpr: Number(order.total),
+        shippingAddress,
+      });
+    } catch (err) {
+      await this.rollbackFailedPayBridgeOrder(order.id, order.items ?? [], cartRestore);
+      throw err;
+    }
 
     await this.prisma.order.update({
       where: { id: order.id },
@@ -224,6 +301,40 @@ export class OrdersService {
       paymentSessionId: session.sessionId,
       checkoutUrl: session.checkoutUrl,
     };
+  }
+
+  private async rollbackFailedPayBridgeOrder(
+    orderId: number,
+    items: Array<{ variantId: number; quantity: number }>,
+    cartRestore?: { cartId: number; cartItemsSnapshot: Array<{ variantId: number; quantity: number }> },
+  ) {
+    await this.prisma.$transaction(async (tx) => {
+      for (const item of items) {
+        await tx.productVariant.update({
+          where: { id: item.variantId },
+          data: { stock: { increment: item.quantity } },
+        });
+      }
+      await tx.order.delete({ where: { id: orderId } });
+      if (cartRestore && cartRestore.cartItemsSnapshot.length > 0) {
+        for (const item of cartRestore.cartItemsSnapshot) {
+          await tx.cartItem.upsert({
+            where: {
+              cartId_variantId: {
+                cartId: cartRestore.cartId,
+                variantId: item.variantId,
+              },
+            },
+            update: { quantity: { increment: item.quantity } },
+            create: {
+              cartId: cartRestore.cartId,
+              variantId: item.variantId,
+              quantity: item.quantity,
+            },
+          });
+        }
+      }
+    });
   }
 
   private async createOrderFromItems(
@@ -285,9 +396,9 @@ export class OrdersService {
     const shippingFee = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : FLAT_SHIPPING_FEE;
     const total = subtotal + shippingFee;
     const paymentResult = paymentStrategy.initiate(total);
-    const orderNumber = `XC-${Date.now().toString(36).toUpperCase()}-${Math.floor(
-      100 + Math.random() * 900,
-    )}`;
+    const orderNumber = `XC-${Date.now().toString(36).toUpperCase()}-${randomBytes(3)
+      .toString('hex')
+      .toUpperCase()}`;
 
     return tx.order.create({
       data: {
@@ -350,6 +461,24 @@ export class OrdersService {
         throw new BadRequestException('Only PENDING orders can be cancelled');
       }
 
+      const claimed = await tx.order.updateMany({
+        where: {
+          id: orderId,
+          userId,
+          orderStatus: OrderStatus.PENDING,
+        },
+        data: {
+          orderStatus: OrderStatus.CANCELLED,
+          ...(order.paymentStatus !== PaymentStatus.PAID
+            ? { paymentStatus: PaymentStatus.FAILED }
+            : {}),
+        },
+      });
+
+      if (claimed.count === 0) {
+        throw new BadRequestException('Only PENDING orders can be cancelled');
+      }
+
       for (const item of order.items) {
         await tx.productVariant.update({
           where: { id: item.variantId },
@@ -357,12 +486,8 @@ export class OrdersService {
         });
       }
 
-      return tx.order.update({
+      return tx.order.findUnique({
         where: { id: orderId },
-        data: {
-          orderStatus: OrderStatus.CANCELLED,
-          paymentStatus: PaymentStatus.FAILED,
-        },
         include: { items: true },
       });
     });
@@ -393,26 +518,30 @@ export class OrdersService {
   }
 
   private validateShippingAddress(addr?: ShippingAddressInput): ShippingAddressInput {
-    if (
-      !addr ||
-      !addr.fullName?.trim() ||
-      !addr.phone?.trim() ||
-      !addr.street?.trim() ||
-      !addr.city?.trim() ||
-      !addr.state?.trim() ||
-      !addr.postalCode?.trim()
-    ) {
+    const requireField = (val: unknown): string => {
+      if (typeof val !== 'string' || val.trim().length === 0) {
+        throw new BadRequestException('Shipping address details are required');
+      }
+      return val.trim();
+    };
+
+    if (!addr || typeof addr !== 'object') {
       throw new BadRequestException('Shipping address details are required');
     }
 
+    const country =
+      typeof addr.country === 'string' && addr.country.trim().length > 0
+        ? addr.country.trim()
+        : 'Nepal';
+
     return {
-      fullName: addr.fullName.trim(),
-      phone: addr.phone.trim(),
-      street: addr.street.trim(),
-      city: addr.city.trim(),
-      state: addr.state.trim(),
-      postalCode: addr.postalCode.trim(),
-      country: addr.country?.trim() || 'Nepal',
+      fullName: requireField(addr.fullName),
+      phone: requireField(addr.phone),
+      street: requireField(addr.street),
+      city: requireField(addr.city),
+      state: requireField(addr.state),
+      postalCode: requireField(addr.postalCode),
+      country,
     };
   }
 }

@@ -20,6 +20,8 @@ describe('OrdersService', () => {
       create: ReturnType<typeof vi.fn>;
       findUnique: ReturnType<typeof vi.fn>;
       update: ReturnType<typeof vi.fn>;
+      updateMany: ReturnType<typeof vi.fn>;
+      delete: ReturnType<typeof vi.fn>;
     };
     $transaction: ReturnType<typeof vi.fn>;
   };
@@ -30,7 +32,13 @@ describe('OrdersService', () => {
       cartItem: { deleteMany: vi.fn() },
       address: { findUnique: vi.fn() },
       productVariant: { findMany: vi.fn(), updateMany: vi.fn(), update: vi.fn() },
-      order: { create: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
+      order: {
+        create: vi.fn(),
+        findUnique: vi.fn(),
+        update: vi.fn(),
+        updateMany: vi.fn(),
+        delete: vi.fn(),
+      },
       $transaction: vi.fn((cb: (tx: typeof prisma) => unknown) => cb(prisma)),
     };
     const registry = new PaymentStrategyRegistry(new CodPaymentStrategy());
@@ -120,23 +128,34 @@ describe('OrdersService', () => {
   });
 
   it('restores stock when cancelling a PENDING order', async () => {
-    prisma.order.findUnique.mockResolvedValue({
-      id: 100,
-      userId: 1,
-      orderStatus: OrderStatus.PENDING,
-      items: [{ variantId: 10, quantity: 2 }],
-    });
-    prisma.order.update.mockResolvedValue({
-      id: 100,
-      orderStatus: OrderStatus.CANCELLED,
-    });
+    prisma.order.findUnique
+      .mockResolvedValueOnce({
+        id: 100,
+        userId: 1,
+        orderStatus: OrderStatus.PENDING,
+        paymentStatus: PaymentStatus.PENDING,
+        items: [{ variantId: 10, quantity: 2 }],
+      })
+      .mockResolvedValueOnce({
+        id: 100,
+        orderStatus: OrderStatus.CANCELLED,
+        paymentStatus: PaymentStatus.FAILED,
+      });
+    prisma.order.updateMany.mockResolvedValue({ count: 1 });
 
     const cancelled = await service.cancelOrder(1, 100);
+    expect(prisma.order.updateMany).toHaveBeenCalledWith({
+      where: { id: 100, userId: 1, orderStatus: OrderStatus.PENDING },
+      data: {
+        orderStatus: OrderStatus.CANCELLED,
+        paymentStatus: PaymentStatus.FAILED,
+      },
+    });
     expect(prisma.productVariant.update).toHaveBeenCalledWith({
       where: { id: 10 },
       data: { stock: { increment: 2 } },
     });
-    expect(cancelled.orderStatus).toBe(OrderStatus.CANCELLED);
+    expect(cancelled?.orderStatus).toBe(OrderStatus.CANCELLED);
   });
 
   it('creates a guest COD order with userId null when shipping address is provided', async () => {
@@ -312,6 +331,7 @@ describe('OrdersService', () => {
 
     prisma.order.findUnique.mockResolvedValue({
       id: 201,
+      userId: 9,
       orderNumber: 'XC-PB-1',
       paymentMethod: PaymentMethod.PAYBRIDGE,
       paymentStatus: PaymentStatus.PENDING,
@@ -322,12 +342,14 @@ describe('OrdersService', () => {
     });
     prisma.order.update.mockResolvedValue({
       id: 201,
+      userId: 9,
       orderNumber: 'XC-PB-1',
       paymentMethod: PaymentMethod.PAYBRIDGE,
       paymentStatus: PaymentStatus.PAID,
       orderStatus: OrderStatus.CONFIRMED,
       paymentSessionId: 'cs_test_123',
       total: '55.00',
+      shippingAddress: { fullName: 'Secret PII' },
       items: [],
     });
 
@@ -344,5 +366,146 @@ describe('OrdersService', () => {
     });
     expect(verified.paymentStatus).toBe(PaymentStatus.PAID);
     expect(verified.orderStatus).toBe(OrderStatus.CONFIRMED);
+    expect(verified.isGuest).toBe(false);
+    expect('shippingAddress' in verified).toBe(false);
+    expect('paymentSessionId' in verified).toBe(false);
+  });
+
+  it('rejects PayBridge verification when session does not match order or orderId is invalid', async () => {
+    const payBridgeStrategy = {
+      method: PaymentMethod.PAYBRIDGE,
+      initiate: vi.fn(),
+      createCheckoutSession: vi.fn(),
+      retrieveSession: vi.fn().mockResolvedValue({
+        id: 'cs_other',
+        status: 'success',
+        amount: 5500,
+        metadata: { orderId: '999' },
+      }),
+    };
+    const registry = new PaymentStrategyRegistry(
+      new CodPaymentStrategy(),
+      payBridgeStrategy as never,
+    );
+    const pbService = new OrdersService(
+      prisma as never,
+      registry,
+      payBridgeStrategy as never,
+    );
+
+    await expect(pbService.verifyPayBridgePayment(Number.NaN)).rejects.toThrow(BadRequestException);
+
+    prisma.order.findUnique.mockResolvedValue({
+      id: 201,
+      userId: null,
+      orderNumber: 'XC-PB-1',
+      paymentMethod: PaymentMethod.PAYBRIDGE,
+      paymentStatus: PaymentStatus.PENDING,
+      orderStatus: OrderStatus.PENDING,
+      paymentSessionId: 'cs_expected',
+      total: '55.00',
+      items: [],
+    });
+
+    await expect(pbService.verifyPayBridgePayment(201, 'cs_other')).rejects.toThrow(
+      BadRequestException,
+    );
+
+    prisma.order.findUnique.mockResolvedValue({
+      id: 201,
+      userId: null,
+      orderNumber: 'XC-PB-1',
+      paymentMethod: PaymentMethod.PAYBRIDGE,
+      paymentStatus: PaymentStatus.PENDING,
+      orderStatus: OrderStatus.PENDING,
+      paymentSessionId: null,
+      total: '55.00',
+      items: [],
+    });
+
+    await expect(pbService.verifyPayBridgePayment(201, 'cs_other')).rejects.toThrow(
+      BadRequestException,
+    );
+  });
+
+  it('rolls back order, stock, and cart when PayBridge session creation fails', async () => {
+    const payBridgeStrategy = {
+      method: PaymentMethod.PAYBRIDGE,
+      assertConfigured: vi.fn(),
+      initiate: vi.fn().mockReturnValue({
+        paymentMethod: PaymentMethod.PAYBRIDGE,
+        paymentStatus: PaymentStatus.PENDING,
+      }),
+      createCheckoutSession: vi.fn().mockRejectedValue(new Error('PayBridge down')),
+      retrieveSession: vi.fn(),
+    };
+    const registry = new PaymentStrategyRegistry(
+      new CodPaymentStrategy(),
+      payBridgeStrategy as never,
+    );
+    const pbService = new OrdersService(
+      prisma as never,
+      registry,
+      payBridgeStrategy as never,
+    );
+
+    prisma.productVariant.findMany.mockResolvedValue([
+      {
+        id: 10,
+        sku: 'EL-HD-BLK',
+        name: 'Matte Black',
+        price: '50.00',
+        stock: 5,
+        product: { id: 1, name: 'Headphones', isActive: true },
+      },
+    ]);
+    prisma.productVariant.updateMany.mockResolvedValue({ count: 1 });
+    prisma.order.create.mockResolvedValue({
+      id: 202,
+      userId: null,
+      orderNumber: 'XC-PB-2',
+      paymentMethod: PaymentMethod.PAYBRIDGE,
+      paymentStatus: PaymentStatus.PENDING,
+      orderStatus: OrderStatus.PENDING,
+      total: '55.00',
+      items: [{ variantId: 10, quantity: 1 }],
+    });
+
+    await expect(
+      pbService.guestCheckout({
+        items: [{ variantId: 10, quantity: 1 }],
+        paymentMethod: PaymentMethod.PAYBRIDGE,
+        shippingAddress: {
+          fullName: 'Guest Shopper',
+          phone: '9811111111',
+          street: '456 Ring Road',
+          city: 'Lalitpur',
+          state: 'Bagmati',
+          postalCode: '44700',
+        },
+      }),
+    ).rejects.toThrow('PayBridge down');
+
+    expect(prisma.productVariant.update).toHaveBeenCalledWith({
+      where: { id: 10 },
+      data: { stock: { increment: 1 } },
+    });
+    expect(prisma.order.delete).toHaveBeenCalledWith({ where: { id: 202 } });
+  });
+
+  it('rejects non-string shipping address fields with BadRequestException', async () => {
+    await expect(
+      service.guestCheckout({
+        items: [{ variantId: 10, quantity: 1 }],
+        shippingAddress: {
+          fullName: 123 as unknown as string,
+          phone: '9800000000',
+          street: 'Street',
+          city: 'City',
+          state: 'State',
+          postalCode: '44600',
+        },
+      }),
+    ).rejects.toThrow(BadRequestException);
   });
 });
