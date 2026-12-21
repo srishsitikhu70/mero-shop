@@ -60,14 +60,18 @@ export class ReviewsService {
     if (!comment) {
       throw new BadRequestException('Review comment is required');
     }
+    if (comment.length > 2000) {
+      throw new BadRequestException('Review comment must be 2000 characters or fewer');
+    }
 
-    const author =
-      authUser?.name?.trim() ||
-      authUser?.email ||
-      (typeof dto?.author === 'string' ? dto.author.trim() : '');
+    const providedAuthor = typeof dto?.author === 'string' ? dto.author.trim() : '';
+    const author = authUser ? authUser.name?.trim() || providedAuthor || 'Customer' : providedAuthor;
 
     if (!author) {
       throw new BadRequestException('Reviewer name is required');
+    }
+    if (author.length > 80) {
+      throw new BadRequestException('Reviewer name must be 80 characters or fewer');
     }
 
     return this.prisma.review.create({
