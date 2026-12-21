@@ -18,37 +18,47 @@ import {
   type ProductSort,
 } from '@/lib/catalog';
 
+const VALID_SORTS: ProductSort[] = ['newest', 'price_asc', 'price_desc'];
+
+function normalizeSort(raw: string | null): ProductSort {
+  return raw && VALID_SORTS.includes(raw as ProductSort) ? (raw as ProductSort) : 'newest';
+}
+
 function CatalogContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
-  const initialCategory = searchParams.get('category') ?? '';
-  const initialSearch = searchParams.get('search') ?? '';
-  const initialSort = (searchParams.get('sort') as ProductSort | null) ?? 'newest';
-  const initialMinPrice = searchParams.get('minPrice') ?? '';
-  const initialMaxPrice = searchParams.get('maxPrice') ?? '';
-  const initialMinRating = searchParams.get('minRating') ?? '';
-  const initialPage = Math.max(1, Number(searchParams.get('page')) || 1);
+  const category = searchParams.get('category') ?? '';
+  const urlSearch = searchParams.get('search') ?? '';
+  const sort = normalizeSort(searchParams.get('sort'));
+  const minPrice = searchParams.get('minPrice') ?? '';
+  const maxPrice = searchParams.get('maxPrice') ?? '';
+  const minRating = searchParams.get('minRating') ?? '';
+  const page = Math.max(1, Math.floor(Number(searchParams.get('page')) || 1));
+  const searchParamsString = searchParams.toString();
 
-  const [category, setCategory] = useState(initialCategory);
-  const [searchInput, setSearchInput] = useState(initialSearch);
-  const [sort, setSort] = useState<ProductSort>(initialSort);
-  const [minPrice, setMinPrice] = useState(initialMinPrice);
-  const [maxPrice, setMaxPrice] = useState(initialMaxPrice);
-  const [minRating, setMinRating] = useState(initialMinRating);
-  const [page, setPage] = useState(initialPage);
+  const [searchInput, setSearchInput] = useState(urlSearch);
 
   const [filterOpen, setFilterOpen] = useState(false);
-  const [draftCategory, setDraftCategory] = useState(initialCategory);
-  const [draftMinPrice, setDraftMinPrice] = useState(initialMinPrice);
-  const [draftMaxPrice, setDraftMaxPrice] = useState(initialMaxPrice);
-  const [draftMinRating, setDraftMinRating] = useState(initialMinRating);
+  const [draftCategory, setDraftCategory] = useState(category);
+  const [draftMinPrice, setDraftMinPrice] = useState(minPrice);
+  const [draftMaxPrice, setDraftMaxPrice] = useState(maxPrice);
+  const [draftMinRating, setDraftMinRating] = useState(minRating);
 
   const debouncedSearch = useDebounce(searchInput.trim(), 350);
 
-  const parsedMinPrice = minPrice !== '' && !Number.isNaN(Number(minPrice)) ? Number(minPrice) : undefined;
-  const parsedMaxPrice = maxPrice !== '' && !Number.isNaN(Number(maxPrice)) ? Number(maxPrice) : undefined;
-  const parsedMinRating = minRating !== '' && !Number.isNaN(Number(minRating)) ? Number(minRating) : undefined;
+  const parsedMinPrice =
+    minPrice !== '' && Number.isFinite(Number(minPrice)) && Number(minPrice) >= 0
+      ? Number(minPrice)
+      : undefined;
+  const parsedMaxPrice =
+    maxPrice !== '' && Number.isFinite(Number(maxPrice)) && Number(maxPrice) >= 0
+      ? Number(maxPrice)
+      : undefined;
+  const parsedMinRating =
+    minRating !== '' && Number.isFinite(Number(minRating)) && Number(minRating) >= 1
+      ? Number(minRating)
+      : undefined;
 
   const categoriesQuery = useQuery({
     queryKey: ['categories'],
@@ -62,7 +72,7 @@ function CatalogContent() {
         page,
         limit: 8,
         category,
-        search: debouncedSearch,
+        search: urlSearch,
         sort,
         minPrice: parsedMinPrice,
         maxPrice: parsedMaxPrice,
@@ -74,7 +84,7 @@ function CatalogContent() {
         page,
         limit: 8,
         category: category || undefined,
-        search: debouncedSearch || undefined,
+        search: urlSearch || undefined,
         sort,
         minPrice: parsedMinPrice,
         maxPrice: parsedMaxPrice,
@@ -94,16 +104,27 @@ function CatalogContent() {
     (maxPrice !== '' ? 1 : 0) +
     (minRating !== '' ? 1 : 0);
 
-  const syncUrl = useCallback(
-    (next: {
-      category: string;
-      search: string;
-      sort: ProductSort;
-      minPrice: string;
-      maxPrice: string;
-      minRating: string;
-      page: number;
-    }) => {
+  const updateParams = useCallback(
+    (
+      overrides: Partial<{
+        category: string;
+        search: string;
+        sort: ProductSort;
+        minPrice: string;
+        maxPrice: string;
+        minRating: string;
+        page: number;
+      }>,
+    ) => {
+      const next = {
+        category: overrides.category ?? category,
+        search: overrides.search ?? urlSearch,
+        sort: overrides.sort ?? sort,
+        minPrice: overrides.minPrice ?? minPrice,
+        maxPrice: overrides.maxPrice ?? maxPrice,
+        minRating: overrides.minRating ?? minRating,
+        page: overrides.page ?? page,
+      };
       const qs = new URLSearchParams();
       if (next.category) qs.set('category', next.category);
       if (next.search) qs.set('search', next.search);
@@ -113,22 +134,18 @@ function CatalogContent() {
       if (next.minRating) qs.set('minRating', next.minRating);
       if (next.page > 1) qs.set('page', String(next.page));
       const query = qs.toString();
-      router.replace(`/products${query ? `?${query}` : ''}`);
+      if (query !== searchParamsString) {
+        router.replace(`/products${query ? `?${query}` : ''}`);
+      }
     },
-    [router],
+    [category, urlSearch, sort, minPrice, maxPrice, minRating, page, router, searchParamsString],
   );
 
   useEffect(() => {
-    syncUrl({
-      category,
-      search: debouncedSearch,
-      sort,
-      minPrice,
-      maxPrice,
-      minRating,
-      page,
-    });
-  }, [category, debouncedSearch, sort, minPrice, maxPrice, minRating, page, syncUrl]);
+    if (debouncedSearch !== urlSearch) {
+      updateParams({ search: debouncedSearch, page: 1 });
+    }
+  }, [debouncedSearch, urlSearch, updateParams]);
 
   useEffect(() => {
     if (!filterOpen) return;
@@ -148,25 +165,31 @@ function CatalogContent() {
   }
 
   function applyFilters() {
-    setCategory(draftCategory);
-    setMinPrice(draftMinPrice.trim());
-    setMaxPrice(draftMaxPrice.trim());
-    setMinRating(draftMinRating);
-    setPage(1);
+    updateParams({
+      category: draftCategory,
+      minPrice: draftMinPrice.trim(),
+      maxPrice: draftMaxPrice.trim(),
+      minRating: draftMinRating,
+      page: 1,
+    });
     setFilterOpen(false);
   }
 
   function clearAllFilters() {
-    setCategory('');
-    setMinPrice('');
-    setMaxPrice('');
-    setMinRating('');
+    setSearchInput('');
     setDraftCategory('');
     setDraftMinPrice('');
     setDraftMaxPrice('');
     setDraftMinRating('');
-    setPage(1);
     setFilterOpen(false);
+    updateParams({
+      category: '',
+      search: '',
+      minPrice: '',
+      maxPrice: '',
+      minRating: '',
+      page: 1,
+    });
   }
 
   return (
@@ -183,7 +206,7 @@ function CatalogContent() {
                 Explore Our Products
               </h1>
               <p className="mt-1.5 text-sm text-zinc-600">
-                {total} {total === 1 ? 'product' : 'products'} available with Cash on Delivery.
+                {total} {total === 1 ? 'product' : 'products'} available with COD &amp; PayBridge.
               </p>
             </div>
           </div>
@@ -204,7 +227,6 @@ function CatalogContent() {
                 value={searchInput}
                 onChange={(e) => {
                   setSearchInput(e.target.value);
-                  setPage(1);
                 }}
               />
             </div>
@@ -229,8 +251,7 @@ function CatalogContent() {
                 value={sort}
                 aria-label="Sort products"
                 onChange={(e) => {
-                  setSort(e.target.value as ProductSort);
-                  setPage(1);
+                  updateParams({ sort: normalizeSort(e.target.value), page: 1 });
                 }}
               >
                 <option value="newest">Newest</option>
@@ -249,10 +270,7 @@ function CatalogContent() {
                   <button
                     type="button"
                     aria-label="Clear category filter"
-                    onClick={() => {
-                      setCategory('');
-                      setPage(1);
-                    }}
+                    onClick={() => updateParams({ category: '', page: 1 })}
                     className="ml-0.5 rounded-full hover:text-zinc-900"
                   >
                     <X className="h-3 w-3" />
@@ -265,10 +283,7 @@ function CatalogContent() {
                   <button
                     type="button"
                     aria-label="Clear min price filter"
-                    onClick={() => {
-                      setMinPrice('');
-                      setPage(1);
-                    }}
+                    onClick={() => updateParams({ minPrice: '', page: 1 })}
                     className="ml-0.5 rounded-full hover:text-zinc-900"
                   >
                     <X className="h-3 w-3" />
@@ -281,10 +296,7 @@ function CatalogContent() {
                   <button
                     type="button"
                     aria-label="Clear max price filter"
-                    onClick={() => {
-                      setMaxPrice('');
-                      setPage(1);
-                    }}
+                    onClick={() => updateParams({ maxPrice: '', page: 1 })}
                     className="ml-0.5 rounded-full hover:text-zinc-900"
                   >
                     <X className="h-3 w-3" />
@@ -297,10 +309,7 @@ function CatalogContent() {
                   <button
                     type="button"
                     aria-label="Clear rating filter"
-                    onClick={() => {
-                      setMinRating('');
-                      setPage(1);
-                    }}
+                    onClick={() => updateParams({ minRating: '', page: 1 })}
                     className="ml-0.5 rounded-full hover:text-zinc-900"
                   >
                     <X className="h-3 w-3" />
@@ -338,7 +347,7 @@ function CatalogContent() {
               variant="outline"
               size="sm"
               disabled={page <= 1}
-              onClick={() => setPage(page - 1)}
+              onClick={() => updateParams({ page: page - 1 })}
             >
               Previous
             </Button>
@@ -350,7 +359,7 @@ function CatalogContent() {
               variant="outline"
               size="sm"
               disabled={page >= totalPages}
-              onClick={() => setPage(page + 1)}
+              onClick={() => updateParams({ page: page + 1 })}
             >
               Next
             </Button>
