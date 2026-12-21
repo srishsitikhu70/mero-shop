@@ -31,11 +31,17 @@ export class UsersService {
 
   async updateProfile(userId: number, dto: UpdateProfileDto) {
     const data: { name?: string | null; phone?: string | null } = {};
-    if (dto.name !== undefined) {
+    if (dto?.name !== undefined) {
+      if (typeof dto.name !== 'string') {
+        throw new BadRequestException('Name must be a string');
+      }
       const trimmed = dto.name.trim();
       data.name = trimmed.length > 0 ? trimmed : null;
     }
-    if (dto.phone !== undefined) {
+    if (dto?.phone !== undefined) {
+      if (typeof dto.phone !== 'string') {
+        throw new BadRequestException('Phone must be a string');
+      }
       const trimmed = dto.phone.trim();
       data.phone = trimmed.length > 0 ? trimmed : null;
     }
@@ -133,7 +139,14 @@ export class UsersService {
             dto.postalCode !== undefined
               ? this.requireText(dto.postalCode, 'Postal code')
               : undefined,
-          country: dto.country !== undefined ? dto.country.trim() || 'Nepal' : undefined,
+          country:
+            dto?.country !== undefined
+              ? typeof dto.country === 'string'
+                ? dto.country.trim() || 'Nepal'
+                : (() => {
+                    throw new BadRequestException('Country must be a string');
+                  })()
+              : undefined,
           isDefault: dto.isDefault,
         },
       });
@@ -149,7 +162,21 @@ export class UsersService {
       throw new ForbiddenException('You do not own this address');
     }
 
-    await this.prisma.address.delete({ where: { id: addressId } });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.address.delete({ where: { id: addressId } });
+      if (existing.isDefault) {
+        const nextDefault = await tx.address.findFirst?.({
+          where: { userId },
+          orderBy: { createdAt: 'desc' },
+        });
+        if (nextDefault) {
+          await tx.address.update({
+            where: { id: nextDefault.id },
+            data: { isDefault: true },
+          });
+        }
+      }
+    });
     return { deleted: true };
   }
 
@@ -159,6 +186,7 @@ export class UsersService {
       email: user.email,
       name: user.name,
       phone: user.phone,
+      ImageUrl: user.ImageUrl ?? null,
       role: user.role,
       isActive: user.isActive,
       createdAt: user.createdAt,
