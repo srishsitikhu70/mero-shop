@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -80,6 +81,10 @@ export class AuthController {
       throw new ForbiddenException('You do not have permission to access this resource');
     }
 
+    if (canReadAll && role !== undefined && !Object.values(Role).includes(role)) {
+      throw new BadRequestException('Invalid role filter');
+    }
+
     const effectiveRole = canReadAll ? role : Role.CUSTOMER;
     return this.authService.listUsers(effectiveRole);
   }
@@ -98,26 +103,31 @@ export class AuthController {
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @Permissions('users:write')
   updateUserStatus(
+    @CurrentUser() actor: AuthenticatedUser,
     @Param('id', ParseIntPipe) id: number,
     @Body() body: UpdateUserStatusDto,
   ) {
-    return this.authService.updateUserStatus(id, body?.isActive);
+    return this.authService.updateUserStatus(id, body?.isActive, actor.sub);
   }
 
   @Patch('users/:id')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @Permissions('users:write')
   updateUser(
+    @CurrentUser() actor: AuthenticatedUser,
     @Param('id', ParseIntPipe) id: number,
     @Body() body: { name?: string; role?: Role; isActive?: boolean },
   ) {
-    return this.authService.updateUserByAdmin(id, body);
+    return this.authService.updateUserByAdmin(id, body, actor.sub);
   }
 
   @Delete('users/:id')
   @UseGuards(JwtAuthGuard, PermissionsGuard)
   @Permissions('users:write')
-  deleteUser(@Param('id', ParseIntPipe) id: number) {
-    return this.authService.deleteUserByAdmin(id);
+  deleteUser(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.authService.deleteUserByAdmin(id, actor.sub);
   }
 }
