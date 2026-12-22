@@ -221,7 +221,7 @@ function CheckoutContent() {
             <div className="border-t border-zinc-100 pt-4">
               <Link
                 href="/products"
-                className="inline-block rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800"
+                className="inline-block rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
               >
                 Continue shopping
               </Link>
@@ -232,7 +232,7 @@ function CheckoutContent() {
             <p className="text-base font-medium text-zinc-900">Your cart is empty</p>
             <Link
               href="/products"
-              className="mt-4 inline-block rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white"
+              className="mt-4 inline-block rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
             >
               Browse catalog
             </Link>
@@ -296,49 +296,72 @@ function CheckoutContent() {
 
                 {selectedAddressId === 'new' && (
                   <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <Input
-                      type="text"
-                      placeholder="Enter your full name"
-                      {...register('fullName', {
-                        validate: (v) => selectedAddressId !== 'new' || v.trim().length > 0,
-                      })}
-                    />
-                    <Input
-                      type="tel"
-                      placeholder="Enter your phone number"
-                      {...register('phone', {
-                        validate: (v) => selectedAddressId !== 'new' || v.trim().length > 0,
-                      })}
-                    />
-                    <Input
-                      type="text"
-                      placeholder="Enter your street address"
-                      className="sm:col-span-2"
-                      {...register('street', {
-                        validate: (v) => selectedAddressId !== 'new' || v.trim().length > 0,
-                      })}
-                    />
-                    <Input
-                      type="text"
-                      placeholder="Enter your city"
-                      {...register('city', {
-                        validate: (v) => selectedAddressId !== 'new' || v.trim().length > 0,
-                      })}
-                    />
-                    <Input
-                      type="text"
-                      placeholder="Enter your state / province"
-                      {...register('state', {
-                        validate: (v) => selectedAddressId !== 'new' || v.trim().length > 0,
-                      })}
-                    />
-                    <Input
-                      type="text"
-                      placeholder="Enter your postal code"
-                      {...register('postalCode', {
-                        validate: (v) => selectedAddressId !== 'new' || v.trim().length > 0,
-                      })}
-                    />
+                    <div className="space-y-1.5">
+                      <Label htmlFor="checkout-fullName">Full Name</Label>
+                      <Input
+                        id="checkout-fullName"
+                        type="text"
+                        placeholder="Enter your full name"
+                        {...register('fullName', {
+                          validate: (v) => selectedAddressId !== 'new' || v.trim().length > 0,
+                        })}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="checkout-phone">Phone Number</Label>
+                      <Input
+                        id="checkout-phone"
+                        type="tel"
+                        placeholder="Enter your phone number"
+                        {...register('phone', {
+                          validate: (v) => selectedAddressId !== 'new' || v.trim().length > 0,
+                        })}
+                      />
+                    </div>
+                    <div className="space-y-1.5 sm:col-span-2">
+                      <Label htmlFor="checkout-street">Street Address</Label>
+                      <Input
+                        id="checkout-street"
+                        type="text"
+                        placeholder="Enter your street address"
+                        {...register('street', {
+                          validate: (v) => selectedAddressId !== 'new' || v.trim().length > 0,
+                        })}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="checkout-city">City</Label>
+                      <Input
+                        id="checkout-city"
+                        type="text"
+                        placeholder="Enter your city"
+                        {...register('city', {
+                          validate: (v) => selectedAddressId !== 'new' || v.trim().length > 0,
+                        })}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="checkout-state">State / Province</Label>
+                      <Input
+                        id="checkout-state"
+                        type="text"
+                        placeholder="Enter your state / province"
+                        {...register('state', {
+                          validate: (v) => selectedAddressId !== 'new' || v.trim().length > 0,
+                        })}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="checkout-postalCode">Postal Code</Label>
+                      <Input
+                        id="checkout-postalCode"
+                        type="text"
+                        placeholder="Enter your postal code"
+                        {...register('postalCode', {
+                          validate: (v) => selectedAddressId !== 'new' || v.trim().length > 0,
+                        })}
+                      />
+                    </div>
                   </div>
                 )}
 

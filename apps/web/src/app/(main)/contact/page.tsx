@@ -119,7 +119,7 @@ export default function ContactPage() {
                 <div className="flex flex-wrap justify-center gap-3 pt-2">
                   <a
                     href={mailtoHref}
-                    className="inline-flex items-center rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800"
+                    className="inline-flex items-center rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
                   >
                     Open Email Draft
                   </a>

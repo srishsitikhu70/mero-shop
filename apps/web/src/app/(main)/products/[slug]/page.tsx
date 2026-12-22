@@ -36,7 +36,10 @@ function ProductDetailContent() {
   const [selectedImage, setSelectedImage] = useState(0);
   const [preferGalleryImage, setPreferGalleryImage] = useState(false);
   const [quantity, setQuantity] = useState(1);
-  const [addedNotice, setAddedNotice] = useState(false);
+  const [addedNotice, setAddedNotice] = useState<{
+    quantity: number;
+    variantName: string;
+  } | null>(null);
 
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewAuthor, setReviewAuthor] = useState('');
@@ -99,26 +102,28 @@ function ProductDetailContent() {
     setSelectedVariantOverride(variant);
     setPreferGalleryImage(false);
     setQuantity((prev) => Math.max(1, Math.min(prev, variant.stock || 1)));
-    setAddedNotice(false);
+    setAddedNotice(null);
   }
 
   async function handleAddToCart() {
     if (!product || !selectedVariant || maxStock === 0) return;
-    setAddedNotice(false);
+    setAddedNotice(null);
+    const addedQuantity = quantity;
+    const addedVariantName = selectedVariant.name;
     const ok = await addItem({
       variantId: selectedVariant.id,
       productId: product.id,
       productName: product.name,
       productSlug: product.slug,
-      variantName: selectedVariant.name,
+      variantName: addedVariantName,
       sku: selectedVariant.sku,
       price: Number(selectedVariant.price),
       stock: selectedVariant.stock,
       image: selectedVariant.ImageUrl?.trim() || product.images.find(Boolean) || null,
-      quantity,
+      quantity: addedQuantity,
     });
     if (ok) {
-      setAddedNotice(true);
+      setAddedNotice({ quantity: addedQuantity, variantName: addedVariantName });
     }
   }
 
@@ -215,8 +220,8 @@ function ProductDetailContent() {
                       onClick={() => handleSelectVariant(variant)}
                       className={`rounded-xl border px-4 py-2 text-sm font-medium transition ${
                         selectedVariant?.id === variant.id
-                          ? 'border-zinc-900 bg-zinc-900 text-white'
-                          : 'border-zinc-300 bg-white text-zinc-800 hover:border-zinc-500'
+                          ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900'
+                          : 'border-zinc-300 bg-white text-zinc-800 hover:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-500'
                       }`}
                     >
                       {variant.name}
@@ -272,9 +277,9 @@ function ProductDetailContent() {
               )}
 
               {addedNotice && (
-                <p className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700">
+                <p className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 dark:text-emerald-400">
                   <CheckCircle2 className="h-4 w-4" />
-                  Added {quantity} × {selectedVariant?.name}
+                  Added {addedNotice.quantity} × {addedNotice.variantName}
                 </p>
               )}
 

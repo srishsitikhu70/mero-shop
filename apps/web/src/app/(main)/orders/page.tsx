@@ -68,7 +68,7 @@ function OrdersContent() {
             <p className="mt-3 text-base font-medium text-zinc-900">No orders placed yet</p>
             <Link
               href="/products"
-              className="mt-4 inline-block rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white"
+              className="mt-4 inline-block rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
             >
               Start shopping
             </Link>

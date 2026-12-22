@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { ApiError } from '@/lib/api';
+import { ApiError, saveToken } from '@/lib/api';
 import {
   clearToken,
   fetchMe,
@@ -70,6 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     fetchMe()
       .then((profile) => {
+        saveToken(accessToken);
         setUser(profile);
         void useCartStore.getState().syncWithServer({ merge: false });
       })

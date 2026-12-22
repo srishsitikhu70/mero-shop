@@ -99,3 +99,12 @@ body {
 .dark .hover\:bg-zinc-100:hover {
   background-color: #27272a !important;
 }
+.dark .hover\:text-zinc-900:hover:not([data-keep-light]) {
+  color: #fafafa !important;
+}
+.dark .hover\:text-zinc-800:hover:not([data-keep-light]) {
+  color: #e4e4e7 !important;
+}
+.dark .hover\:text-zinc-700:hover:not([data-keep-light]) {
+  color: #d4d4d8 !important;
+}

@@ -3,6 +3,9 @@ import axios, { AxiosError } from 'axios';
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 const ACCESS_TOKEN_KEY = 'mero_shop_access_token';
 
+export const ACCESS_TOKEN_COOKIE = 'accessToken';
+const ACCESS_TOKEN_MAX_AGE_SECONDS = 24 * 60 * 60; // 24 hours
+
 export function getStoredToken(): string | null {
   if (typeof window === 'undefined') {
     return null;
@@ -13,11 +16,14 @@ export function getStoredToken(): string | null {
 export function saveToken(accessToken: string): void {
   if (typeof window === 'undefined') return;
   window.localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
+  const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+  document.cookie = `${ACCESS_TOKEN_COOKIE}=${encodeURIComponent(accessToken)}; Path=/; Max-Age=${ACCESS_TOKEN_MAX_AGE_SECONDS}; SameSite=Lax${secure}`;
 }
 
 export function clearToken(): void {
   if (typeof window === 'undefined') return;
   window.localStorage.removeItem(ACCESS_TOKEN_KEY);
+  document.cookie = `${ACCESS_TOKEN_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
 }
 
 export const api = axios.create({

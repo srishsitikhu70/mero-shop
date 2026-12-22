@@ -36,7 +36,7 @@ export default function CartPage() {
             <p className="mt-4 text-base font-medium text-zinc-900">Your cart is empty</p>
             <Link
               href="/products"
-              className="mt-5 inline-block rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800"
+              className="mt-5 inline-block rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
             >
               Continue shopping
             </Link>
@@ -125,7 +125,7 @@ export default function CartPage() {
               )}
               <Link
                 href="/checkout"
-                className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 px-5 py-3 text-sm font-semibold text-white hover:bg-zinc-800"
+                className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 px-5 py-3 text-sm font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
               >
                 <Banknote className="h-4 w-4" />
                 Proceed to Checkout
