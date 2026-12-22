@@ -10,11 +10,13 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PasswordInput } from '@/components/ui/password-input';
 
 interface RegisterFormValues {
   name: string;
   email: string;
   password: string;
+  confirmPassword: string;
 }
 
 export default function RegisterPage() {
@@ -31,6 +33,7 @@ export default function RegisterPage() {
       name: '',
       email: '',
       password: '',
+      confirmPassword: '',
     },
   });
 
@@ -71,7 +74,7 @@ export default function RegisterPage() {
               <Input
                 id="name"
                 type="text"
-                placeholder="Jane Doe"
+                placeholder="Enter your full name"
                 {...register('name')}
               />
             </div>
@@ -84,7 +87,7 @@ export default function RegisterPage() {
               <Input
                 id="email"
                 type="email"
-                placeholder="you@example.com"
+                placeholder="Enter your email"
                 {...register('email', { required: 'Email is required' })}
               />
               {errors.email && (
@@ -97,10 +100,9 @@ export default function RegisterPage() {
                 <Lock className="h-3.5 w-3.5 text-zinc-500" />
                 Password (min. 8 characters)
               </Label>
-              <Input
+              <PasswordInput
                 id="password"
-                type="password"
-                placeholder="••••••••"
+                placeholder="Enter your password"
                 {...register('password', {
                   required: 'Password is required',
                   minLength: {
@@ -111,6 +113,25 @@ export default function RegisterPage() {
               />
               {errors.password && (
                 <p className="text-xs text-red-600">{errors.password.message}</p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="confirmPassword" className="inline-flex items-center gap-1.5">
+                <Lock className="h-3.5 w-3.5 text-zinc-500" />
+                Confirm password
+              </Label>
+              <PasswordInput
+                id="confirmPassword"
+                placeholder="Confirm your password"
+                {...register('confirmPassword', {
+                  required: 'Please confirm your password',
+                  validate: (value, formValues) =>
+                    value === formValues.password || 'Passwords do not match',
+                })}
+              />
+              {errors.confirmPassword && (
+                <p className="text-xs text-red-600">{errors.confirmPassword.message}</p>
               )}
             </div>
 

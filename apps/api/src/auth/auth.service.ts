@@ -152,7 +152,11 @@ export class AuthService {
     return users.map((user) => this.sanitizeUser(user));
   }
 
-  async updateUserStatus(userId: number, isActive: boolean): Promise<SanitizedUser> {
+  async updateUserStatus(
+    userId: number,
+    isActive: boolean,
+    actorId?: number,
+  ): Promise<SanitizedUser> {
     if (typeof isActive !== 'boolean') {
       throw new BadRequestException('isActive must be a boolean');
     }
@@ -160,6 +164,14 @@ export class AuthService {
     const existing = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!existing) {
       throw new NotFoundException('User not found');
+    }
+
+    if (!isActive && actorId !== undefined && userId === actorId) {
+      throw new BadRequestException('You cannot deactivate your own account');
+    }
+
+    if (!isActive && existing.role === Role.ADMIN && existing.isActive) {
+      await this.ensureAnotherActiveAdminExists(userId);
     }
 
     const updated = await this.prisma.user.update({
@@ -173,40 +185,88 @@ export class AuthService {
   async updateUserByAdmin(
     userId: number,
     dto: { name?: string; role?: Role; isActive?: boolean },
+    actorId?: number,
   ): Promise<SanitizedUser> {
     const existing = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!existing) {
       throw new NotFoundException('User not found');
     }
 
-    if (dto.role !== undefined && !Object.values(Role).includes(dto.role)) {
+    if (dto?.role !== undefined && !Object.values(Role).includes(dto.role)) {
       throw new BadRequestException('Invalid role');
+    }
+
+    if (dto?.isActive !== undefined && typeof dto.isActive !== 'boolean') {
+      throw new BadRequestException('isActive must be a boolean');
+    }
+
+    if (actorId !== undefined && userId === actorId) {
+      if (dto?.isActive === false) {
+        throw new BadRequestException('You cannot deactivate your own account');
+      }
+      if (dto?.role !== undefined && dto.role !== existing.role) {
+        throw new BadRequestException('You cannot change your own role');
+      }
+    }
+
+    const losesAdminAccess =
+      existing.role === Role.ADMIN &&
+      existing.isActive &&
+      ((dto?.role !== undefined && dto.role !== Role.ADMIN) || dto?.isActive === false);
+    if (losesAdminAccess) {
+      await this.ensureAnotherActiveAdminExists(userId);
     }
 
     const updated = await this.prisma.user.update({
       where: { id: userId },
       data: {
-        name: dto.name !== undefined ? this.normalizeName(dto.name) : undefined,
-        role: dto.role,
-        isActive: dto.isActive,
+        name: dto?.name !== undefined ? this.normalizeName(dto.name) : undefined,
+        role: dto?.role,
+        isActive: dto?.isActive,
       },
     });
 
     return this.sanitizeUser(updated);
   }
 
-  async deleteUserByAdmin(userId: number): Promise<{ deleted: true }> {
+  async deleteUserByAdmin(userId: number, actorId?: number): Promise<{ deleted: true }> {
     const existing = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!existing) {
       throw new NotFoundException('User not found');
+    }
+
+    if (actorId !== undefined && userId === actorId) {
+      throw new BadRequestException('You cannot delete your own account');
+    }
+
+    if (existing.role === Role.ADMIN && existing.isActive) {
+      await this.ensureAnotherActiveAdminExists(userId);
     }
 
     await this.prisma.user.delete({ where: { id: userId } });
     return { deleted: true };
   }
 
+  private async ensureAnotherActiveAdminExists(excludedUserId: number): Promise<void> {
+    if (!this.prisma.user.count) return;
+    const otherAdmins = await this.prisma.user.count({
+      where: {
+        id: { not: excludedUserId },
+        role: Role.ADMIN,
+        isActive: true,
+      },
+    });
+    if (otherAdmins === 0) {
+      throw new BadRequestException('At least one active ADMIN account must remain');
+    }
+  }
+
   private async issueAccessToken(user: User): Promise<AuthTokensResponse> {
-    const secret = this.configService.get<string>('JWT_SECRET') || DEFAULT_JWT_SECRET;
+    const configuredSecret = this.configService.get<string>('JWT_SECRET')?.trim();
+    if (!configuredSecret && this.configService.get<string>('NODE_ENV') === 'production') {
+      throw new Error('JWT_SECRET environment variable must be set in production');
+    }
+    const secret = configuredSecret || DEFAULT_JWT_SECRET;
     const accessToken = signJwt(
       {
         sub: user.id,
@@ -238,6 +298,7 @@ export class AuthService {
       email: user.email,
       name: user.name,
       phone: user.phone,
+      ImageUrl: user.ImageUrl ?? null,
       role: user.role,
       ...(permissions ? { permissions } : {}),
       isActive: user.isActive,

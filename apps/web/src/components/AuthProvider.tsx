@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { ApiError, saveToken } from '@/lib/api';
 import {
   clearToken,
   fetchMe,
@@ -47,9 +48,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const profile = await fetchMe();
       setUser(profile);
-    } catch {
-      clearToken();
-      setUser(null);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        clearToken();
+        setUser(null);
+      }
     } finally {
       setLoading(false);
     }
@@ -67,12 +70,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     fetchMe()
       .then((profile) => {
+        saveToken(accessToken);
         setUser(profile);
-        void useCartStore.getState().syncWithServer();
+        void useCartStore.getState().syncWithServer({ merge: false });
       })
-      .catch(() => {
-        clearToken();
-        setUser(null);
+      .catch((err) => {
+        if (err instanceof ApiError && err.status === 401) {
+          clearToken();
+          setUser(null);
+        }
       })
       .finally(() => {
         setLoading(false);
@@ -82,21 +88,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (email: string, password: string) => {
     const res = await loginRequest(email, password);
     setUser(res.user);
-    await useCartStore.getState().syncWithServer();
+    await useCartStore.getState().syncWithServer({ merge: true });
     return res.user;
   }, []);
 
   const register = useCallback(async (email: string, password: string, name?: string) => {
     const res = await registerCustomerRequest(email, password, name);
     setUser(res.user);
-    await useCartStore.getState().syncWithServer();
+    await useCartStore.getState().syncWithServer({ merge: true });
     return res.user;
   }, []);
 
   const logout = useCallback(async () => {
-    await logoutRequest();
-    useCartStore.getState().clearLocalCart();
-    setUser(null);
+    try {
+      await logoutRequest();
+    } finally {
+      clearToken();
+      useCartStore.getState().clearLocalCart();
+      setUser(null);
+    }
   }, []);
 
   const hasPermission = useCallback(

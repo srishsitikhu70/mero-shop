@@ -7,6 +7,7 @@ import { CatalogModule } from './catalog/catalog.module.js';
 import { OrdersModule } from './orders/orders.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { RbacModule } from './rbac/rbac.module.js';
+import { ReviewsModule } from './reviews/reviews.module.js';
 import { SearchModule } from './search/search.module.js';
 import { UploadsModule } from './uploads/uploads.module.js';
 import { UsersModule } from './users/users.module.js';
@@ -26,6 +27,7 @@ import { AppService } from './app.service.js';
     OrdersModule,
     AdminModule,
     UploadsModule,
+    ReviewsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -99,7 +99,10 @@ function AccountContent() {
     setMessage(null);
     try {
       await createAddress(values);
-      await queryClient.invalidateQueries({ queryKey: ['user', 'profile'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['user', 'profile'] }),
+        queryClient.invalidateQueries({ queryKey: ['addresses'] }),
+      ]);
       addressForm.reset();
       setMessage('Address added.');
     } catch (err) {
@@ -111,7 +114,10 @@ function AccountContent() {
     setError(null);
     try {
       await setDefaultAddress(addressId);
-      await queryClient.invalidateQueries({ queryKey: ['user', 'profile'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['user', 'profile'] }),
+        queryClient.invalidateQueries({ queryKey: ['addresses'] }),
+      ]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to set default address');
     }
@@ -124,6 +130,7 @@ function AccountContent() {
       queryClient.setQueryData<UserProfile>(['user', 'profile'], (prev) =>
         prev ? { ...prev, addresses: prev.addresses.filter((a) => a.id !== addressId) } : prev,
       );
+      await queryClient.invalidateQueries({ queryKey: ['addresses'] });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete address');
     }

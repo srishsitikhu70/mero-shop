@@ -2,9 +2,11 @@
 
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { Eye, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ImageUploadField } from '@/components/ImageUploadField';
+import { StatusAlert } from '@/components/StatusAlert';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -33,6 +35,7 @@ interface CategoryFormValues {
 export default function AdminCategoriesPage() {
   const queryClient = useQueryClient();
   const [mutationError, setMutationError] = useState<string | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [viewingCategory, setViewingCategory] = useState<Category | null>(null);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
@@ -46,6 +49,7 @@ export default function AdminCategoriesPage() {
       imageUrl: '',
     },
   });
+  const categoryImageUrl = useWatch({ control: categoryForm.control, name: 'imageUrl' }) ?? '';
 
   const categoriesQuery = useQuery({
     queryKey: ['categories'],
@@ -68,12 +72,14 @@ export default function AdminCategoriesPage() {
   }
 
   function openCreateDialog() {
+    setModalError(null);
     setEditingCategory(null);
     categoryForm.reset({ name: '', description: '', imageUrl: '' });
     setDialogOpen(true);
   }
 
   function openEditDialog(category: Category) {
+    setModalError(null);
     setEditingCategory(category);
     categoryForm.reset({
       name: category.name,
@@ -85,6 +91,7 @@ export default function AdminCategoriesPage() {
 
   async function handleSubmitCategory(values: CategoryFormValues) {
     setError(null);
+    setModalError(null);
     try {
       const payload = {
         name: values.name,
@@ -101,7 +108,7 @@ export default function AdminCategoriesPage() {
       categoryForm.reset();
       await loadCategories();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save category');
+      setModalError(err instanceof Error ? err.message : 'Failed to save category');
     }
   }
 
@@ -261,6 +268,7 @@ export default function AdminCategoriesPage() {
             onSubmit={categoryForm.handleSubmit(handleSubmitCategory)}
             className="mt-4 space-y-4"
           >
+            <StatusAlert message={modalError} />
             <div className="space-y-1.5">
               <Label htmlFor="cat-name">Category Name</Label>
               <Input
@@ -285,7 +293,7 @@ export default function AdminCategoriesPage() {
               id="cat-image"
               label="Category Image (optional)"
               folder="categories"
-              value={categoryForm.watch('imageUrl') ?? ''}
+              value={categoryImageUrl}
               onChange={(url) => categoryForm.setValue('imageUrl', url, { shouldDirty: true })}
             />
 
@@ -309,36 +317,24 @@ export default function AdminCategoriesPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog
+      <ConfirmDialog
         open={deletingCategory !== null}
         onOpenChange={(open) => {
           if (!open) setDeletingCategory(null);
         }}
-      >
-        <DialogContent onClose={() => setDeletingCategory(null)}>
-          <DialogHeader>
-            <DialogTitle>Delete Category</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to delete{' '}
-              <span className="font-semibold text-zinc-900">{deletingCategory?.name}</span>? This
-              action cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setDeletingCategory(null)}>
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={deleting}
-              onClick={() => void handleConfirmDelete()}
-            >
-              {deleting ? 'Deleting...' : 'Delete Category'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        title="Delete Category"
+        description={
+          <>
+            Are you sure you want to delete{' '}
+            <span className="font-semibold text-zinc-900">{deletingCategory?.name}</span>? This
+            action cannot be undone.
+          </>
+        }
+        confirmLabel="Delete Category"
+        loadingLabel="Deleting..."
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

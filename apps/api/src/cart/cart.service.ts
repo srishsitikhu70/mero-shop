@@ -158,9 +158,12 @@ export class CartService {
     });
 
     for (const entry of items) {
+      if (!entry || typeof entry !== 'object') {
+        continue;
+      }
       const variantId = Number(entry.variantId);
       const qty = Number(entry.quantity);
-      if (!Number.isInteger(variantId) || !Number.isInteger(qty) || qty <= 0) {
+      if (!Number.isInteger(variantId) || variantId <= 0 || !Number.isInteger(qty) || qty <= 0) {
         continue;
       }
 
@@ -197,6 +200,7 @@ export class CartService {
         id: number;
         sku: string;
         name: string;
+        ImageUrl?: string | null;
         price: { toString(): string } | number;
         stock: number;
         product: {
@@ -204,6 +208,7 @@ export class CartService {
           name: string;
           slug: string;
           images: string[];
+          isActive?: boolean;
         };
       };
     }>;
@@ -211,10 +216,13 @@ export class CartService {
     let subtotal = 0;
     let itemCount = 0;
 
-    const formattedItems = cart.items.map((item) => {
+    const activeItems = cart.items.filter((item) => item.variant.product.isActive !== false);
+    const formattedItems = activeItems.map((item) => {
       const unitPrice = Number(item.variant.price);
       subtotal += unitPrice * item.quantity;
       itemCount += item.quantity;
+      const productImage = item.variant.product.images.find((url) => url.trim().length > 0) ?? null;
+      const variantImage = item.variant.ImageUrl?.trim() || null;
       return {
         id: item.id,
         variantId: item.variantId,
@@ -222,7 +230,7 @@ export class CartService {
         productId: item.variant.product.id,
         productName: item.variant.product.name,
         productSlug: item.variant.product.slug,
-        image: item.variant.product.images[0] ?? null,
+        image: variantImage ?? productImage,
         variantName: item.variant.name,
         sku: item.variant.sku,
         price: unitPrice.toFixed(2),

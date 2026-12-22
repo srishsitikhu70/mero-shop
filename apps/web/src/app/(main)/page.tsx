@@ -118,6 +118,7 @@ export default function HomePage() {
                         </span>
                         <Link
                           href={`/products/${featuredItem.slug}`}
+                          data-keep-light=""
                           className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-zinc-900 hover:bg-zinc-200"
                         >
                           Shop Featured
@@ -129,7 +130,7 @@ export default function HomePage() {
                     <div className="relative mx-auto aspect-[16/10] w-full max-w-md overflow-hidden rounded-2xl border border-zinc-700 bg-zinc-800">
                       <Image
                         src={
-                          featuredItem.images[0] ??
+                          featuredItem.images.find((url) => url.trim().length > 0) ??
                           'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&q=80'
                         }
                         alt={featuredItem.name}
@@ -155,6 +156,7 @@ export default function HomePage() {
               </div>
               <Link
                 href="/products"
+                data-keep-light=""
                 className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-zinc-900 hover:bg-zinc-200"
               >
                 Explore Products
@@ -172,6 +174,7 @@ export default function HomePage() {
                     type="button"
                     onClick={() => setSlideIndex(idx)}
                     aria-label={`Go to featured slide ${idx + 1}`}
+                    data-keep-light={idx === activeSlideIndex ? '' : undefined}
                     className={`h-2 rounded-full transition-all ${
                       idx === activeSlideIndex ? 'w-6 bg-white' : 'w-2 bg-zinc-600'
                     }`}
@@ -283,7 +286,7 @@ export default function HomePage() {
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
                 href="/products"
-                className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-6 py-3 text-sm font-semibold text-white hover:bg-zinc-800"
+                className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-6 py-3 text-sm font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
               >
                 Shop catalog
                 <ArrowRight className="h-4 w-4" />
@@ -301,9 +304,9 @@ export default function HomePage() {
             <div className="flex items-start gap-4 rounded-2xl border border-zinc-200 bg-zinc-50 p-5">
               <Banknote className="mt-0.5 h-6 w-6 shrink-0 text-zinc-900" />
               <div>
-                <h3 className="text-sm font-semibold text-zinc-900">Cash on Delivery Only</h3>
+                <h3 className="text-sm font-semibold text-zinc-900">COD &amp; Online Payments</h3>
                 <p className="mt-1 text-sm text-zinc-600">
-                  No card required at checkout. Pay in cash when your package arrives.
+                  Pay in cash on delivery or securely online via PayBridge at checkout.
                 </p>
               </div>
             </div>

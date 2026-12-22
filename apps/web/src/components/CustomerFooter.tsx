@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useSyncExternalStore } from 'react';
-import { Store } from 'lucide-react';
+import { BrandLogo } from '@/components/BrandLogo';
 
 const emptySubscribe = () => () => {};
 
@@ -16,15 +16,11 @@ export function CustomerFooter() {
     <footer className="mt-auto border-t border-zinc-200 bg-white">
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-8 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 text-base font-bold tracking-tight text-zinc-900"
-          >
-            <Store className="h-4 w-4" />
-            Mero Shop
+          <Link href="/" className="inline-flex items-center">
+            <BrandLogo size="sm" />
           </Link>
           <p className="text-xs text-zinc-500">
-            Cash on Delivery e-commerce storefront. Prices shown in Nepalese Rupees (Rs.).
+            Cash on Delivery &amp; PayBridge storefront. Prices shown in Nepalese Rupees (Rs.).
           </p>
         </div>
 
@@ -40,6 +36,9 @@ export function CustomerFooter() {
           </Link>
           <Link href="/account" className="hover:text-zinc-900">
             Account
+          </Link>
+          <Link href="/contact" className="hover:text-zinc-900">
+            Contact
           </Link>
         </nav>
 

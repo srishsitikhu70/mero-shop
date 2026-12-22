@@ -13,6 +13,7 @@ export interface SanitizedUser {
   email: string;
   name: string | null;
   phone: string | null;
+  ImageUrl?: string | null;
   role: Role;
   permissions?: Permission[];
   isActive: boolean;

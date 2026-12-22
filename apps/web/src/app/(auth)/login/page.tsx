@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PasswordInput } from '@/components/ui/password-input';
 import { getRoleHomePath } from '@/lib/auth';
 
 interface LoginFormValues {
@@ -48,7 +49,7 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-zinc-50 px-4">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle className="text-2xl">Sign in to X-Commerce</CardTitle>
+          <CardTitle className="text-2xl">Sign in to Mero Shop</CardTitle>
           <CardDescription>
             Customers, staff, and administrators sign in here.
           </CardDescription>
@@ -70,7 +71,7 @@ export default function LoginPage() {
               <Input
                 id="email"
                 type="email"
-                placeholder="you@example.com"
+                placeholder="Enter your email"
                 {...register('email', { required: 'Email is required' })}
               />
               {errors.email && (
@@ -83,10 +84,9 @@ export default function LoginPage() {
                 <Lock className="h-3.5 w-3.5 text-zinc-500" />
                 Password
               </Label>
-              <Input
+              <PasswordInput
                 id="password"
-                type="password"
-                placeholder="••••••••"
+                placeholder="Enter your password"
                 {...register('password', { required: 'Password is required' })}
               />
               {errors.password && (

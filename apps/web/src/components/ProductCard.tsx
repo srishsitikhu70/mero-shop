@@ -1,15 +1,18 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { StarRating } from '@/components/StarRating';
 import { formatPrice, type Product } from '@/lib/catalog';
 
 export function ProductCard({ product }: { product: Product }) {
   const totalStock = product.variants.reduce((sum, v) => sum + v.stock, 0);
-  const imageUrl = product.images[0] ?? 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&q=80';
+  const imageUrl =
+    product.images.find((url) => url.trim().length > 0) ??
+    'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&q=80';
 
   return (
     <Link
       href={`/products/${product.slug}`}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white transition hover:border-zinc-300 hover:shadow-md"
+      className="group flex flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white transition-all duration-300 hover:-translate-y-1 hover:border-zinc-300 hover:shadow-lg"
     >
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-zinc-100">
         <Image
@@ -17,7 +20,7 @@ export function ProductCard({ product }: { product: Product }) {
           alt={product.name}
           fill
           sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 25vw"
-          className="object-cover transition duration-300 group-hover:scale-105"
+          className="object-cover transition-transform duration-500 ease-out group-hover:scale-110"
         />
         <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-xs font-medium text-zinc-800 backdrop-blur dark:bg-zinc-900/90 dark:text-zinc-100">
           {product.category.name}
@@ -28,6 +31,15 @@ export function ProductCard({ product }: { product: Product }) {
           <h3 className="text-base font-semibold text-zinc-900 group-hover:underline">
             {product.name}
           </h3>
+          {(product.reviewCount ?? 0) > 0 && (
+            <StarRating
+              value={product.averageRating ?? 0}
+              count={product.reviewCount}
+              size="sm"
+              showValue
+              className="mt-1"
+            />
+          )}
           <p className="mt-1 line-clamp-2 text-sm text-zinc-600">{product.description}</p>
         </div>
 

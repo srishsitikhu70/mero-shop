@@ -4,6 +4,9 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { Eye, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useAuth } from '@/components/AuthProvider';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { StatusAlert } from '@/components/StatusAlert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -17,6 +20,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Select } from '@/components/ui/select';
 import {
   createStaffOrAdmin,
@@ -26,7 +30,6 @@ import {
   updateUserByAdmin,
   type AuthUser,
   type Role,
-  type RoleInfo,
 } from '@/lib/auth';
 
 interface UserFormValues {
@@ -43,8 +46,10 @@ interface EditUserFormValues {
 }
 
 export default function AdminUsersPage() {
+  const { user: currentUser } = useAuth();
   const queryClient = useQueryClient();
   const [mutationError, setMutationError] = useState<string | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
 
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [viewingUser, setViewingUser] = useState<AuthUser | null>(null);
@@ -84,6 +89,7 @@ export default function AdminUsersPage() {
 
   async function handleCreateUser(values: UserFormValues) {
     setError(null);
+    setModalError(null);
     try {
       await createStaffOrAdmin({
         email: values.email,
@@ -100,11 +106,12 @@ export default function AdminUsersPage() {
       });
       await queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create user');
+      setModalError(err instanceof Error ? err.message : 'Failed to create user');
     }
   }
 
   function openEditDialog(user: AuthUser) {
+    setModalError(null);
     setEditingUser(user);
     editForm.reset({
       name: user.name ?? '',
@@ -116,6 +123,7 @@ export default function AdminUsersPage() {
   async function handleUpdateUser(values: EditUserFormValues) {
     if (!editingUser) return;
     setError(null);
+    setModalError(null);
     try {
       const updated = await updateUserByAdmin(editingUser.id, {
         name: values.name,
@@ -127,7 +135,7 @@ export default function AdminUsersPage() {
       );
       setEditingUser(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update user');
+      setModalError(err instanceof Error ? err.message : 'Failed to update user');
     }
   }
 
@@ -157,7 +165,13 @@ export default function AdminUsersPage() {
             Create staff and admin accounts and manage portal access.
           </p>
         </div>
-        <Button type="button" onClick={() => setCreateDialogOpen(true)}>
+        <Button
+          type="button"
+          onClick={() => {
+            setModalError(null);
+            setCreateDialogOpen(true);
+          }}
+        >
           <Plus className="h-4 w-4" />
           Add User
         </Button>
@@ -229,6 +243,7 @@ export default function AdminUsersPage() {
                           type="button"
                           variant="outline"
                           size="sm"
+                          disabled={currentUser?.id === u.id}
                           onClick={() => setDeletingUser(u)}
                         >
                           <Trash2 className="h-3.5 w-3.5 text-red-600" />
@@ -296,17 +311,18 @@ export default function AdminUsersPage() {
           <DialogHeader>
             <DialogTitle>Create User</DialogTitle>
             <DialogDescription>
-              Assign a dynamic role to the new user account.
+              Assign a role to the new user account.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={userForm.handleSubmit(handleCreateUser)} className="mt-4 space-y-4">
+            <StatusAlert message={modalError} />
             <div className="space-y-1.5">
               <Label htmlFor="user-name">Full Name</Label>
               <Input
                 id="user-name"
                 type="text"
-                placeholder="Jane Doe"
+                placeholder="Enter full name"
                 {...userForm.register('name')}
               />
             </div>
@@ -316,17 +332,16 @@ export default function AdminUsersPage() {
               <Input
                 id="user-email"
                 type="email"
-                placeholder="user@example.com"
+                placeholder="Enter email address"
                 {...userForm.register('email', { required: true })}
               />
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="user-password">Password (min. 8 characters)</Label>
-              <Input
+              <PasswordInput
                 id="user-password"
-                type="password"
-                placeholder="••••••••"
+                placeholder="Enter your password"
                 {...userForm.register('password', { required: true, minLength: 8 })}
               />
             </div>
@@ -337,7 +352,7 @@ export default function AdminUsersPage() {
                 id="user-role"
                 className="w-full"
                 {...userForm.register('role', { required: true })}
-                disabled={roles.length === 0}
+                disabled={roles.length === 0 || currentUser?.id === editingUser?.id}
               >
                 {roles.map((r) => (
                   <option key={r.name} value={r.name}>
@@ -379,6 +394,7 @@ export default function AdminUsersPage() {
           </DialogHeader>
 
           <form onSubmit={editForm.handleSubmit(handleUpdateUser)} className="mt-4 space-y-4">
+            <StatusAlert message={modalError} />
             <div className="space-y-1.5">
               <Label htmlFor="edit-user-name">Full Name</Label>
               <Input id="edit-user-name" type="text" {...editForm.register('name')} />
@@ -390,7 +406,7 @@ export default function AdminUsersPage() {
                 id="edit-user-role"
                 className="w-full"
                 {...editForm.register('role', { required: true })}
-                disabled={roles.length === 0}
+                disabled={roles.length === 0 || currentUser?.id === editingUser?.id}
               >
                 {roles.map((r) => (
                   <option key={r.name} value={r.name}>
@@ -401,7 +417,11 @@ export default function AdminUsersPage() {
             </div>
 
             <Label htmlFor="edit-user-active" className="flex items-center gap-2 font-normal">
-              <Checkbox id="edit-user-active" {...editForm.register('isActive')} />
+              <Checkbox
+                id="edit-user-active"
+                disabled={currentUser?.id === editingUser?.id}
+                {...editForm.register('isActive')}
+              />
               Account is active
             </Label>
 
@@ -417,36 +437,24 @@ export default function AdminUsersPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog
+      <ConfirmDialog
         open={deletingUser !== null}
         onOpenChange={(open) => {
           if (!open) setDeletingUser(null);
         }}
-      >
-        <DialogContent onClose={() => setDeletingUser(null)}>
-          <DialogHeader>
-            <DialogTitle>Delete User</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to delete{' '}
-              <span className="font-semibold text-zinc-900">{deletingUser?.email}</span>? This
-              action cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setDeletingUser(null)}>
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={deleting}
-              onClick={() => void handleConfirmDelete()}
-            >
-              {deleting ? 'Deleting...' : 'Delete User'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        title="Delete User"
+        description={
+          <>
+            Are you sure you want to delete{' '}
+            <span className="font-semibold text-zinc-900">{deletingUser?.email}</span>? This
+            action cannot be undone.
+          </>
+        }
+        confirmLabel="Delete User"
+        loadingLabel="Deleting..."
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

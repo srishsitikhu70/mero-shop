@@ -23,7 +23,7 @@ describe('JwtAuthGuard & RolesGuard', () => {
     get: vi.fn().mockReturnValue(secret),
   } as unknown as ConfigService;
 
-  it('allows valid Bearer token and attaches user to request', () => {
+  it('allows valid Bearer token and attaches user to request', async () => {
     const guard = new JwtAuthGuard(configService);
     const token = signJwt(
       { sub: 1, email: 'admin@example.com', role: Role.ADMIN, name: 'Admin' },
@@ -34,7 +34,7 @@ describe('JwtAuthGuard & RolesGuard', () => {
       headers: { authorization: `Bearer ${token}` },
     };
 
-    const allowed = guard.canActivate(createHttpContext(request));
+    const allowed = await guard.canActivate(createHttpContext(request));
     expect(allowed).toBe(true);
     expect(request.user).toEqual({
       sub: 1,
@@ -44,11 +44,52 @@ describe('JwtAuthGuard & RolesGuard', () => {
     });
   });
 
-  it('rejects missing or invalid Bearer token', () => {
+  it('rejects deactivated users and uses live role from database', async () => {
+    const prisma = {
+      user: {
+        findUnique: vi
+          .fn()
+          .mockResolvedValueOnce({
+            id: 2,
+            email: 'staff@example.com',
+            role: Role.STAFF,
+            name: 'Staff',
+            isActive: false,
+          })
+          .mockResolvedValueOnce({
+            id: 2,
+            email: 'staff@example.com',
+            role: Role.CUSTOMER,
+            name: 'Staff',
+            isActive: true,
+          }),
+      },
+    };
+    const guard = new JwtAuthGuard(configService, prisma as never);
+    const token = signJwt(
+      { sub: 2, email: 'staff@example.com', role: Role.ADMIN, name: 'Staff' },
+      secret,
+      300,
+    );
+
+    await expect(
+      guard.canActivate(createHttpContext({ headers: { authorization: `Bearer ${token}` } })),
+    ).rejects.toThrow(UnauthorizedException);
+
+    const request: Record<string, unknown> = {
+      headers: { authorization: `Bearer ${token}` },
+    };
+    expect(await guard.canActivate(createHttpContext(request))).toBe(true);
+    expect((request.user as { role: Role }).role).toBe(Role.CUSTOMER);
+  });
+
+  it('rejects missing or invalid Bearer token', async () => {
     const guard = new JwtAuthGuard(configService);
     const request: Record<string, unknown> = { headers: {} };
 
-    expect(() => guard.canActivate(createHttpContext(request))).toThrow(UnauthorizedException);
+    await expect(guard.canActivate(createHttpContext(request))).rejects.toThrow(
+      UnauthorizedException,
+    );
   });
 
   it('enforces @Roles metadata in RolesGuard', () => {

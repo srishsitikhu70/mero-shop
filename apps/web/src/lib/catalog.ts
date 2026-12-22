@@ -22,6 +22,23 @@ export interface ProductVariant {
   stock: number;
 }
 
+export interface Review {
+  id: number;
+  productId: number;
+  userId: number | null;
+  author: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProductReviewsResponse {
+  reviews: Review[];
+  totalReviews: number;
+  averageRating: number;
+}
+
 export interface Product {
   id: number;
   name: string;
@@ -32,6 +49,8 @@ export interface Product {
   isActive: boolean;
   isFeatured?: boolean;
   isFlashSale?: boolean;
+  averageRating?: number;
+  reviewCount?: number;
   categoryId: number;
   category: Category;
   variants: ProductVariant[];
@@ -66,6 +85,9 @@ export async function fetchProducts(params: {
   sort?: ProductSort;
   featured?: boolean;
   flashSale?: boolean;
+  minPrice?: number;
+  maxPrice?: number;
+  minRating?: number;
 }): Promise<PaginatedProducts> {
   const { data } = await api.get<PaginatedProducts>('/products', {
     params: {
@@ -74,6 +96,11 @@ export async function fetchProducts(params: {
       category: params.category || undefined,
       search: params.search || undefined,
       sort: params.sort || undefined,
+      featured: params.featured ? 'true' : undefined,
+      flashSale: params.flashSale ? 'true' : undefined,
+      minPrice: params.minPrice !== undefined ? params.minPrice : undefined,
+      maxPrice: params.maxPrice !== undefined ? params.maxPrice : undefined,
+      minRating: params.minRating !== undefined ? params.minRating : undefined,
     },
   });
   return data;
@@ -81,5 +108,23 @@ export async function fetchProducts(params: {
 
 export async function fetchProductBySlug(slug: string): Promise<Product> {
   const { data } = await api.get<Product>(`/products/${encodeURIComponent(slug)}`);
+  return data;
+}
+
+export async function fetchProductReviews(slug: string): Promise<ProductReviewsResponse> {
+  const { data } = await api.get<ProductReviewsResponse>(
+    `/products/${encodeURIComponent(slug)}/reviews`,
+  );
+  return data;
+}
+
+export async function createProductReview(
+  slug: string,
+  payload: { author?: string; rating: number; comment: string },
+): Promise<Review> {
+  const { data } = await api.post<Review>(
+    `/products/${encodeURIComponent(slug)}/reviews`,
+    payload,
+  );
   return data;
 }

@@ -27,35 +27,37 @@ body {
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }
 
-input,
-textarea,
-select {
-  color: #18181b;
-  background-color: #ffffff;
-}
+@layer base {
+  input,
+  textarea,
+  select {
+    color: #18181b;
+    background-color: #ffffff;
+  }
 
-.dark input,
-.dark textarea,
-.dark select {
-  color-scheme: dark;
-  color: #fafafa;
-  background-color: #18181b;
-  border-color: #27272a;
-}
+  .dark input,
+  .dark textarea,
+  .dark select {
+    color-scheme: dark;
+    color: #fafafa;
+    background-color: #18181b;
+    border-color: #27272a;
+  }
 
-input::placeholder,
-textarea::placeholder {
-  color: #52525b;
-  opacity: 1;
-}
+  input::placeholder,
+  textarea::placeholder {
+    color: #52525b;
+    opacity: 1;
+  }
 
-.dark input::placeholder,
-.dark textarea::placeholder {
-  color: #a1a1aa;
+  .dark input::placeholder,
+  .dark textarea::placeholder {
+    color: #a1a1aa;
+  }
 }
 
 /* Global dark-mode surface & text mappings for existing zinc utility classes */
-.dark .bg-white {
+.dark .bg-white:not([data-keep-light]) {
   background-color: #18181b !important;
 }
 .dark .bg-white\/95 {
@@ -80,7 +82,7 @@ textarea::placeholder {
 .dark .divide-zinc-100 > :not(:last-child) {
   border-color: #27272a !important;
 }
-.dark .text-zinc-900 {
+.dark .text-zinc-900:not([data-keep-light]) {
   color: #fafafa !important;
 }
 .dark .text-zinc-800 {
@@ -96,4 +98,13 @@ textarea::placeholder {
 .dark .hover\:bg-zinc-50:hover,
 .dark .hover\:bg-zinc-100:hover {
   background-color: #27272a !important;
+}
+.dark .hover\:text-zinc-900:hover:not([data-keep-light]) {
+  color: #fafafa !important;
+}
+.dark .hover\:text-zinc-800:hover:not([data-keep-light]) {
+  color: #e4e4e7 !important;
+}
+.dark .hover\:text-zinc-700:hover:not([data-keep-light]) {
+  color: #d4d4d8 !important;
 }

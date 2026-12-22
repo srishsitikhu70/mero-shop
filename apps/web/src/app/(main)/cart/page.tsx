@@ -2,7 +2,9 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { Banknote, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
+import { Banknote, ShoppingBag, Trash2 } from 'lucide-react';
+import { QuantityStepper } from '@/components/QuantityStepper';
+import { Button } from '@/components/ui/button';
 import { formatPrice } from '@/lib/catalog';
 import { useCartStore } from '@/store/cart';
 
@@ -10,6 +12,8 @@ export default function CartPage() {
   const { items, error, updateQuantity, removeItem, clearError } = useCartStore();
 
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const shippingFee = subtotal >= 100 || subtotal === 0 ? 0 : 5;
+  const estimatedTotal = subtotal + shippingFee;
 
   return (
     <div className="bg-zinc-50">
@@ -32,7 +36,7 @@ export default function CartPage() {
             <p className="mt-4 text-base font-medium text-zinc-900">Your cart is empty</p>
             <Link
               href="/products"
-              className="mt-5 inline-block rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800"
+              className="mt-5 inline-block rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
             >
               Continue shopping
             </Link>
@@ -71,34 +75,24 @@ export default function CartPage() {
                   </div>
 
                   <div className="flex items-center gap-3">
-                    <div className="inline-flex items-center rounded-xl border border-zinc-300">
-                      <button
-                        type="button"
-                        onClick={() => void updateQuantity(item.variantId, item.quantity - 1)}
-                        className="p-2 text-zinc-700 hover:text-zinc-900"
-                      >
-                        <Minus className="h-4 w-4" />
-                      </button>
-                      <span className="w-8 text-center text-sm font-semibold text-zinc-900">
-                        {item.quantity}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={item.quantity >= item.stock}
-                        onClick={() => void updateQuantity(item.variantId, item.quantity + 1)}
-                        className="p-2 text-zinc-700 hover:text-zinc-900 disabled:opacity-40"
-                      >
-                        <Plus className="h-4 w-4" />
-                      </button>
-                    </div>
+                    <QuantityStepper
+                      value={item.quantity}
+                      min={0}
+                      max={item.stock}
+                      onChange={(next) => void updateQuantity(item.variantId, next)}
+                      size="md"
+                    />
 
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="icon"
                       onClick={() => void removeItem(item.variantId)}
-                      className="rounded-lg p-2 text-zinc-400 hover:bg-zinc-100 hover:text-red-600"
+                      aria-label="Remove item"
+                      className="text-zinc-400 hover:text-red-600"
                     >
                       <Trash2 className="h-4 w-4" />
-                    </button>
+                    </Button>
                   </div>
                 </div>
               ))}
@@ -112,20 +106,29 @@ export default function CartPage() {
                   <span>{formatPrice(subtotal)}</span>
                 </div>
                 <div className="flex justify-between text-zinc-600">
-                  <span>Payment Method</span>
-                  <span className="font-medium text-emerald-700">Cash on Delivery</span>
+                  <span>Shipping</span>
+                  <span>{shippingFee === 0 ? 'Free' : formatPrice(shippingFee)}</span>
+                </div>
+                <div className="flex justify-between text-zinc-600">
+                  <span>Payment Options</span>
+                  <span className="font-medium text-emerald-700">COD &amp; PayBridge</span>
                 </div>
               </div>
               <div className="mt-4 flex justify-between text-base font-bold text-zinc-900">
                 <span>Estimated Total</span>
-                <span>{formatPrice(subtotal)}</span>
+                <span>{formatPrice(estimatedTotal)}</span>
               </div>
+              {subtotal > 0 && subtotal < 100 && (
+                <p className="mt-2 text-xs text-zinc-500">
+                  Add {formatPrice(100 - subtotal)} more for free shipping.
+                </p>
+              )}
               <Link
                 href="/checkout"
-                className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 px-5 py-3 text-sm font-semibold text-white hover:bg-zinc-800"
+                className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 px-5 py-3 text-sm font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
               >
                 <Banknote className="h-4 w-4" />
-                Proceed to COD Checkout
+                Proceed to Checkout
               </Link>
             </div>
           </div>

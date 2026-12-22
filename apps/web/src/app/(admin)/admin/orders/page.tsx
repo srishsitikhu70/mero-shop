@@ -4,7 +4,9 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { Eye, Pencil, Trash2 } from 'lucide-react';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { FormatCurrency } from '@/components/FormatCurrency';
+import { StatusAlert } from '@/components/StatusAlert';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -41,6 +43,7 @@ interface EditOrderFormValues {
 export default function AdminOrdersPage() {
   const queryClient = useQueryClient();
   const [mutationError, setMutationError] = useState<string | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
 
   const [viewingOrder, setViewingOrder] = useState<AdminOrder | null>(null);
   const [editingOrder, setEditingOrder] = useState<AdminOrder | null>(null);
@@ -66,10 +69,14 @@ export default function AdminOrdersPage() {
   const setError = setMutationError;
 
   async function loadOrders() {
-    await queryClient.invalidateQueries({ queryKey: ['admin', 'orders'] });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['admin', 'orders'] }),
+      queryClient.invalidateQueries({ queryKey: ['admin', 'stats'] }),
+    ]);
   }
 
   function openEditDialog(order: AdminOrder) {
+    setModalError(null);
     setEditingOrder(order);
     editForm.reset({
       orderStatus: order.orderStatus,
@@ -80,17 +87,21 @@ export default function AdminOrdersPage() {
   async function handleSaveOrder(values: EditOrderFormValues) {
     if (!editingOrder) return;
     setError(null);
+    setModalError(null);
+    let currentOrder = editingOrder;
     try {
-      if (values.orderStatus !== editingOrder.orderStatus) {
-        await updateAdminOrderStatus(editingOrder.id, values.orderStatus);
+      if (values.orderStatus !== currentOrder.orderStatus) {
+        currentOrder = await updateAdminOrderStatus(currentOrder.id, values.orderStatus);
+        setEditingOrder(currentOrder);
       }
-      if (values.paymentStatus !== editingOrder.paymentStatus) {
-        await markAdminOrderPayment(editingOrder.id, values.paymentStatus);
+      if (values.paymentStatus !== currentOrder.paymentStatus) {
+        await markAdminOrderPayment(currentOrder.id, values.paymentStatus);
       }
       setEditingOrder(null);
       await loadOrders();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update order');
+      await loadOrders();
+      setModalError(err instanceof Error ? err.message : 'Failed to update order');
     }
   }
 
@@ -114,7 +125,7 @@ export default function AdminOrdersPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-zinc-900">Orders</h1>
         <p className="mt-1 text-sm text-zinc-600">
-          Track Cash on Delivery orders, advance fulfillment status, and record payment collection.
+          Track customer orders, advance fulfillment status, and manage payment status.
         </p>
       </div>
 
@@ -138,7 +149,7 @@ export default function AdminOrdersPage() {
                   <th className="py-2 pr-4">Customer</th>
                   <th className="py-2 pr-4">Total</th>
                   <th className="py-2 pr-4">Order Status</th>
-                  <th className="py-2 pr-4">COD Payment</th>
+                  <th className="py-2 pr-4">Payment</th>
                   <th className="py-2 text-right">Actions</th>
                 </tr>
               </thead>
@@ -162,9 +173,12 @@ export default function AdminOrdersPage() {
                         className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
                           order.paymentStatus === 'PAID'
                             ? 'bg-emerald-50 text-emerald-700'
-                            : 'bg-amber-50 text-amber-700'
+                            : order.paymentStatus === 'FAILED'
+                              ? 'bg-red-50 text-red-700'
+                              : 'bg-amber-50 text-amber-700'
                         }`}
                       >
+                        {order.paymentMethod === 'PAYBRIDGE' ? 'PayBridge' : 'COD'} ·{' '}
                         {order.paymentStatus}
                       </span>
                     </td>
@@ -231,7 +245,9 @@ export default function AdminOrdersPage() {
                   <p className="font-semibold text-zinc-900">{viewingOrder.orderStatus}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-zinc-500">COD Payment</p>
+                  <p className="text-xs text-zinc-500">
+                    {viewingOrder.paymentMethod === 'PAYBRIDGE' ? 'PayBridge Payment' : 'COD Payment'}
+                  </p>
                   <p className="font-semibold text-zinc-900">{viewingOrder.paymentStatus}</p>
                 </div>
               </div>
@@ -289,11 +305,15 @@ export default function AdminOrdersPage() {
         <DialogContent onClose={() => setEditingOrder(null)}>
           <DialogHeader>
             <DialogTitle>Edit Order {editingOrder?.orderNumber}</DialogTitle>
-            <DialogDescription>Update fulfillment and COD payment status.</DialogDescription>
+            <DialogDescription>
+              Update fulfillment and{' '}
+              {editingOrder?.paymentMethod === 'PAYBRIDGE' ? 'PayBridge' : 'COD'} payment status.
+            </DialogDescription>
           </DialogHeader>
 
           {editingOrder && (
             <form onSubmit={editForm.handleSubmit(handleSaveOrder)} className="mt-4 space-y-4">
+              <StatusAlert message={modalError} />
               <div className="space-y-1.5">
                 <Label htmlFor="edit-order-status">Order Status</Label>
                 <Select
@@ -311,7 +331,11 @@ export default function AdminOrdersPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="edit-payment-status">COD Payment Status</Label>
+                <Label htmlFor="edit-payment-status">
+                  {editingOrder.paymentMethod === 'PAYBRIDGE'
+                    ? 'PayBridge Payment Status'
+                    : 'COD Payment Status'}
+                </Label>
                 <Select
                   id="edit-payment-status"
                   className="w-full"
@@ -336,36 +360,24 @@ export default function AdminOrdersPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog
+      <ConfirmDialog
         open={deletingOrder !== null}
         onOpenChange={(open) => {
           if (!open) setDeletingOrder(null);
         }}
-      >
-        <DialogContent onClose={() => setDeletingOrder(null)}>
-          <DialogHeader>
-            <DialogTitle>Delete Order</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to delete order{' '}
-              <span className="font-semibold text-zinc-900">{deletingOrder?.orderNumber}</span>?
-              This action cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setDeletingOrder(null)}>
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={deleting}
-              onClick={() => void handleConfirmDelete()}
-            >
-              {deleting ? 'Deleting...' : 'Delete Order'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        title="Delete Order"
+        description={
+          <>
+            Are you sure you want to delete order{' '}
+            <span className="font-semibold text-zinc-900">{deletingOrder?.orderNumber}</span>?
+            This action cannot be undone.
+          </>
+        }
+        confirmLabel="Delete Order"
+        loadingLabel="Deleting..."
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

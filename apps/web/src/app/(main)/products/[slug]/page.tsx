@@ -4,28 +4,87 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Banknote, CheckCircle2, Minus, Plus, ShoppingBag } from 'lucide-react';
-import { fetchProductBySlug, formatPrice, type ProductVariant } from '@/lib/catalog';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, Banknote, CheckCircle2, MessageSquare, ShoppingBag } from 'lucide-react';
+import { useAuth } from '@/components/AuthProvider';
+import { QuantityStepper } from '@/components/QuantityStepper';
+import { StarRating } from '@/components/StarRating';
+import { StatusAlert } from '@/components/StatusAlert';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  createProductReview,
+  fetchProductBySlug,
+  fetchProductReviews,
+  formatPrice,
+  type ProductVariant,
+} from '@/lib/catalog';
 import { useCartStore } from '@/store/cart';
 
 function ProductDetailContent() {
   const params = useParams<{ slug: string }>();
   const slug = params.slug;
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
 
   const addItem = useCartStore((s) => s.addItem);
   const cartError = useCartStore((s) => s.error);
 
   const [selectedVariantOverride, setSelectedVariantOverride] = useState<ProductVariant | null>(null);
   const [selectedImage, setSelectedImage] = useState(0);
+  const [preferGalleryImage, setPreferGalleryImage] = useState(false);
   const [quantity, setQuantity] = useState(1);
-  const [addedNotice, setAddedNotice] = useState(false);
+  const [addedNotice, setAddedNotice] = useState<{
+    quantity: number;
+    variantName: string;
+  } | null>(null);
+
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewAuthor, setReviewAuthor] = useState('');
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [reviewSuccess, setReviewSuccess] = useState<string | null>(null);
 
   const productQuery = useQuery({
     queryKey: ['product', slug],
     queryFn: () => fetchProductBySlug(slug),
     enabled: Boolean(slug),
   });
+
+  const reviewsQuery = useQuery({
+    queryKey: ['product', slug, 'reviews'],
+    queryFn: () => fetchProductReviews(slug),
+    enabled: Boolean(slug),
+  });
+
+  async function handleSubmitReview(e: React.FormEvent) {
+    e.preventDefault();
+    setReviewError(null);
+    setReviewSuccess(null);
+    setReviewSubmitting(true);
+    try {
+      await createProductReview(slug, {
+        author: user ? undefined : reviewAuthor.trim(),
+        rating: reviewRating,
+        comment: reviewComment.trim(),
+      });
+      setReviewComment('');
+      setReviewAuthor('');
+      setReviewRating(5);
+      setReviewSuccess('Thank you! Your review has been posted.');
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['product', slug, 'reviews'] }),
+        queryClient.invalidateQueries({ queryKey: ['product', slug] }),
+      ]);
+    } catch (err) {
+      setReviewError(err instanceof Error ? err.message : 'Unable to submit review');
+    } finally {
+      setReviewSubmitting(false);
+    }
+  }
 
   const product = productQuery.data ?? null;
   const selectedVariant = selectedVariantOverride ?? product?.variants[0] ?? null;
@@ -41,25 +100,31 @@ function ProductDetailContent() {
 
   function handleSelectVariant(variant: ProductVariant) {
     setSelectedVariantOverride(variant);
+    setPreferGalleryImage(false);
     setQuantity((prev) => Math.max(1, Math.min(prev, variant.stock || 1)));
-    setAddedNotice(false);
+    setAddedNotice(null);
   }
 
   async function handleAddToCart() {
     if (!product || !selectedVariant || maxStock === 0) return;
-    await addItem({
+    setAddedNotice(null);
+    const addedQuantity = quantity;
+    const addedVariantName = selectedVariant.name;
+    const ok = await addItem({
       variantId: selectedVariant.id,
       productId: product.id,
       productName: product.name,
       productSlug: product.slug,
-      variantName: selectedVariant.name,
+      variantName: addedVariantName,
       sku: selectedVariant.sku,
       price: Number(selectedVariant.price),
       stock: selectedVariant.stock,
-      image: selectedVariant.ImageUrl ?? product.images[0] ?? null,
-      quantity,
+      image: selectedVariant.ImageUrl?.trim() || product.images.find(Boolean) || null,
+      quantity: addedQuantity,
     });
-    setAddedNotice(true);
+    if (ok) {
+      setAddedNotice({ quantity: addedQuantity, variantName: addedVariantName });
+    }
   }
 
   return (
@@ -86,9 +151,9 @@ function ProductDetailContent() {
               <div className="relative aspect-square overflow-hidden rounded-2xl border border-zinc-200 bg-white">
                 <Image
                   src={
-                    selectedVariant?.ImageUrl ??
-                    product.images[selectedImage] ??
-                    product.images[0] ??
+                    (!preferGalleryImage && selectedVariant?.ImageUrl?.trim()) ||
+                    product.images[selectedImage]?.trim() ||
+                    product.images.find((url) => url.trim().length > 0) ||
                     'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&q=80'
                   }
                   alt={product.name}
@@ -97,20 +162,27 @@ function ProductDetailContent() {
                   className="object-cover"
                 />
               </div>
-              {product.images.length > 1 && (
+              {product.images.filter((img) => img.trim().length > 0).length > 1 && (
                 <div className="flex gap-3">
-                  {product.images.map((img, idx) => (
-                    <button
-                      key={img}
-                      type="button"
-                      onClick={() => setSelectedImage(idx)}
-                      className={`relative h-20 w-20 overflow-hidden rounded-xl border-2 ${
-                        selectedImage === idx ? 'border-zinc-900' : 'border-transparent'
-                      }`}
-                    >
-                      <Image src={img} alt="" fill sizes="80px" className="object-cover" />
-                    </button>
-                  ))}
+                  {product.images.map((img, idx) =>
+                    img.trim() ? (
+                      <button
+                        key={`${img}-${idx}`}
+                        type="button"
+                        onClick={() => {
+                          setSelectedImage(idx);
+                          setPreferGalleryImage(true);
+                        }}
+                        className={`relative h-20 w-20 overflow-hidden rounded-xl border-2 ${
+                          (preferGalleryImage || !selectedVariant?.ImageUrl) && selectedImage === idx
+                            ? 'border-zinc-900'
+                            : 'border-transparent'
+                        }`}
+                      >
+                        <Image src={img} alt="" fill sizes="80px" className="object-cover" />
+                      </button>
+                    ) : null,
+                  )}
                 </div>
               )}
             </div>
@@ -122,6 +194,14 @@ function ProductDetailContent() {
               <h1 className="mt-2 text-3xl font-bold tracking-tight text-zinc-900">
                 {product.name}
               </h1>
+              <div className="mt-2">
+                <StarRating
+                  value={reviewsQuery.data?.averageRating ?? product.averageRating ?? 0}
+                  count={reviewsQuery.data?.totalReviews ?? product.reviewCount ?? 0}
+                  size="sm"
+                  showValue
+                />
+              </div>
               <p className="mt-3 text-2xl font-bold text-zinc-900">
                 {formatPrice(selectedVariant?.price ?? product.basePrice)}
               </p>
@@ -140,8 +220,8 @@ function ProductDetailContent() {
                       onClick={() => handleSelectVariant(variant)}
                       className={`rounded-xl border px-4 py-2 text-sm font-medium transition ${
                         selectedVariant?.id === variant.id
-                          ? 'border-zinc-900 bg-zinc-900 text-white'
-                          : 'border-zinc-300 bg-white text-zinc-800 hover:border-zinc-500'
+                          ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900'
+                          : 'border-zinc-300 bg-white text-zinc-800 hover:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-500'
                       }`}
                     >
                       {variant.name}
@@ -172,37 +252,24 @@ function ProductDetailContent() {
               </div>
 
               <div className="mt-6 flex items-center gap-4">
-                <div className="inline-flex items-center rounded-xl border border-zinc-300">
-                  <button
-                    type="button"
-                    disabled={quantity <= 1 || maxStock === 0}
-                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                    className="p-2.5 text-zinc-700 disabled:opacity-40"
-                  >
-                    <Minus className="h-4 w-4" />
-                  </button>
-                  <span className="w-10 text-center text-sm font-semibold text-zinc-900">
-                    {quantity}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={quantity >= maxStock || maxStock === 0}
-                    onClick={() => setQuantity((q) => Math.min(maxStock, q + 1))}
-                    className="p-2.5 text-zinc-700 disabled:opacity-40"
-                  >
-                    <Plus className="h-4 w-4" />
-                  </button>
-                </div>
+                <QuantityStepper
+                  value={quantity}
+                  min={1}
+                  max={maxStock > 0 ? maxStock : 1}
+                  onChange={setQuantity}
+                  size="md"
+                />
 
-                <button
+                <Button
                   type="button"
+                  size="lg"
                   disabled={!selectedVariant || maxStock === 0}
                   onClick={() => void handleAddToCart()}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-zinc-900 px-6 py-3 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+                  className="flex-1"
                 >
                   <ShoppingBag className="h-4 w-4" />
                   {maxStock === 0 ? 'Out of Stock' : 'Add to Cart'}
-                </button>
+                </Button>
               </div>
 
               {cartError && (
@@ -210,18 +277,128 @@ function ProductDetailContent() {
               )}
 
               {addedNotice && (
-                <p className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700">
+                <p className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 dark:text-emerald-400">
                   <CheckCircle2 className="h-4 w-4" />
-                  Added {quantity} × {selectedVariant?.name}
+                  Added {addedNotice.quantity} × {addedNotice.variantName}
                 </p>
               )}
 
               <div className="mt-6 flex items-center gap-3 rounded-xl bg-zinc-50 p-4 text-sm text-zinc-700">
                 <Banknote className="h-5 w-5 shrink-0 text-emerald-700" />
-                <span>Pay with Cash on Delivery when your order arrives.</span>
+                <span>Pay with Cash on Delivery or online via PayBridge at checkout.</span>
               </div>
             </div>
           </div>
+        )}
+
+        {product && (
+          <section className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-3">
+            <div className="rounded-2xl border border-zinc-200 bg-white p-6">
+              <div className="flex items-center gap-2">
+                <MessageSquare className="h-5 w-5 text-zinc-700" />
+                <h2 className="text-lg font-semibold text-zinc-900">Write a Review</h2>
+              </div>
+              <p className="mt-1 text-xs text-zinc-500">
+                Share your star rating and comment about {product.name}.
+              </p>
+
+              <form onSubmit={handleSubmitReview} className="mt-4 space-y-4">
+                <StatusAlert message={reviewError} />
+                <StatusAlert message={reviewSuccess} variant="success" />
+
+                <div className="space-y-1.5">
+                  <Label>Star Rating</Label>
+                  <div>
+                    <StarRating
+                      value={reviewRating}
+                      size="lg"
+                      interactive
+                      onChange={setReviewRating}
+                    />
+                  </div>
+                </div>
+
+                {!user && (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="review-author">Your Name</Label>
+                    <Input
+                      id="review-author"
+                      type="text"
+                      placeholder="Enter your name"
+                      required
+                      value={reviewAuthor}
+                      onChange={(e) => setReviewAuthor(e.target.value)}
+                    />
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="review-comment">Comment</Label>
+                  <Textarea
+                    id="review-comment"
+                    rows={3}
+                    placeholder="Enter your review comment"
+                    required
+                    value={reviewComment}
+                    onChange={(e) => setReviewComment(e.target.value)}
+                  />
+                </div>
+
+                <Button
+                  type="submit"
+                  loading={reviewSubmitting}
+                  loadingText="Posting..."
+                  className="w-full"
+                >
+                  Post Review
+                </Button>
+              </form>
+            </div>
+
+            <div className="rounded-2xl border border-zinc-200 bg-white p-6 lg:col-span-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-4">
+                <div>
+                  <h2 className="text-lg font-semibold text-zinc-900">Customer Reviews</h2>
+                  <p className="text-xs text-zinc-500">
+                    Ratings and comments from shoppers
+                  </p>
+                </div>
+                <StarRating
+                  value={reviewsQuery.data?.averageRating ?? product.averageRating ?? 0}
+                  count={reviewsQuery.data?.totalReviews ?? product.reviewCount ?? 0}
+                  size="md"
+                  showValue
+                />
+              </div>
+
+              {reviewsQuery.isLoading ? (
+                <p className="mt-6 text-sm text-zinc-500">Loading reviews...</p>
+              ) : (reviewsQuery.data?.reviews ?? []).length === 0 ? (
+                <p className="mt-6 text-sm text-zinc-500">
+                  No reviews yet. Be the first to rate and comment on this product!
+                </p>
+              ) : (
+                <ul className="mt-4 divide-y divide-zinc-100">
+                  {(reviewsQuery.data?.reviews ?? []).map((rev) => (
+                    <li key={rev.id} className="py-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <span className="text-sm font-semibold text-zinc-900">
+                            {rev.author}
+                          </span>
+                          <StarRating value={rev.rating} size="sm" />
+                        </div>
+                        <span className="text-xs text-zinc-400">
+                          {new Date(rev.createdAt).toLocaleDateString()}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-sm text-zinc-700">{rev.comment}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
         )}
       </main>
     </div>

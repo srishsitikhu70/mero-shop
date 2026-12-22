@@ -29,7 +29,7 @@ export function Dialog({ open, onOpenChange, children }: DialogProps) {
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[1px]"
       onClick={() => onOpenChange(false)}
     >
-      <div onClick={(e) => e.stopPropagation()} className="w-full max-w-lg">
+      <div onClick={(e) => e.stopPropagation()} className="flex w-full justify-center">
         {children}
       </div>
     </div>
@@ -45,7 +45,7 @@ export const DialogContent = React.forwardRef<
     role="dialog"
     aria-modal="true"
     className={cn(
-      'relative max-h-[90vh] w-full overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-6 shadow-xl',
+      'relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-6 shadow-xl',
       className,
     )}
     {...props}

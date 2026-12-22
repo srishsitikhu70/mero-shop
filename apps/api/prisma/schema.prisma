@@ -16,6 +16,7 @@ enum Role {
 
 enum PaymentMethod {
   COD
+  PAYBRIDGE
 }
 
 enum PaymentStatus {
@@ -46,6 +47,7 @@ model User {
   addresses    Address[]
   cart         Cart?
   orders       Order[]
+  reviews      Review[]
 }
 
 model Address {
@@ -91,6 +93,7 @@ model Product {
   categoryId  Int
   category    Category         @relation(fields: [categoryId], references: [id])
   variants    ProductVariant[]
+  reviews     Review[]
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 
@@ -143,9 +146,10 @@ model Order {
   orderNumber     String        @unique
   userId          Int?
   user            User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
-  paymentMethod   PaymentMethod @default(COD)
-  paymentStatus   PaymentStatus @default(PENDING)
-  orderStatus     OrderStatus   @default(PENDING)
+  paymentMethod    PaymentMethod @default(COD)
+  paymentStatus    PaymentStatus @default(PENDING)
+  paymentSessionId String?
+  orderStatus      OrderStatus   @default(PENDING)
   subtotal        Decimal       @db.Decimal(10, 2)
   shippingFee     Decimal       @db.Decimal(10, 2)
   total           Decimal       @db.Decimal(10, 2)
@@ -182,4 +186,20 @@ model RolePermission {
 
   @@unique([role, permission])
   @@index([role])
+}
+
+model Review {
+  id        Int      @id @default(autoincrement())
+  productId Int
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId    Int?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  author    String
+  rating    Int
+  comment   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([productId])
+  @@index([rating])
 }

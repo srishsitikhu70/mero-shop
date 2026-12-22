@@ -70,6 +70,18 @@ export function verifyJwt(token: string, secret: string): JwtClaims {
     throw new Error('Malformed token');
   }
 
+  let header: { alg?: unknown };
+  try {
+    header = JSON.parse(Buffer.from(headerEncoded, 'base64url').toString('utf8')) as {
+      alg?: unknown;
+    };
+  } catch {
+    throw new Error('Malformed token header');
+  }
+  if (header?.alg !== 'HS256') {
+    throw new Error('Unsupported token algorithm');
+  }
+
   const signingInput = `${headerEncoded}.${payloadEncoded}`;
   const expectedSig = createHmac('sha256', secret).update(signingInput).digest();
   const actualSig = Buffer.from(signatureEncoded, 'base64url');
@@ -78,7 +90,12 @@ export function verifyJwt(token: string, secret: string): JwtClaims {
     throw new Error('Invalid token signature');
   }
 
-  const claims = JSON.parse(Buffer.from(payloadEncoded, 'base64url').toString('utf8')) as JwtClaims;
+  let claims: JwtClaims;
+  try {
+    claims = JSON.parse(Buffer.from(payloadEncoded, 'base64url').toString('utf8')) as JwtClaims;
+  } catch {
+    throw new Error('Malformed token payload');
+  }
   const now = Math.floor(Date.now() / 1000);
   if (typeof claims.exp !== 'number' || claims.exp <= now) {
     throw new Error('Token expired');
