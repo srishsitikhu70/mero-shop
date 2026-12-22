@@ -1,0 +1,62 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseIntPipe,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import type { AuthenticatedUser } from '../auth/auth.types.js';
+import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import {
+  OrdersService,
+  type CheckoutDto,
+  type GuestCheckoutDto,
+} from './orders.service.js';
+
+@Controller('orders')
+export class OrdersController {
+  constructor(private readonly ordersService: OrdersService) {}
+
+  @Post('guest-checkout')
+  guestCheckout(@Body() body: GuestCheckoutDto) {
+    return this.ordersService.guestCheckout(body);
+  }
+
+  @Post('paybridge/verify')
+  verifyPayBridge(@Body() body: { orderId: number; sessionId?: string }) {
+    return this.ordersService.verifyPayBridgePayment(Number(body?.orderId), body?.sessionId);
+  }
+
+  @Post('checkout')
+  @UseGuards(JwtAuthGuard)
+  checkout(@CurrentUser() user: AuthenticatedUser, @Body() body: CheckoutDto) {
+    return this.ordersService.checkout(user.sub, body);
+  }
+
+  @Get()
+  @UseGuards(JwtAuthGuard)
+  listMyOrders(@CurrentUser() user: AuthenticatedUser) {
+    return this.ordersService.listMyOrders(user.sub);
+  }
+
+  @Get(':id')
+  @UseGuards(JwtAuthGuard)
+  getMyOrder(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.ordersService.getMyOrder(user.sub, id);
+  }
+
+  @Post(':id/cancel')
+  @UseGuards(JwtAuthGuard)
+  cancelOrder(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.ordersService.cancelOrder(user.sub, id);
+  }
+}
