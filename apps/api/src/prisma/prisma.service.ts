@@ -6,7 +6,12 @@ import { PrismaClient } from '../generated/prisma/client.js';
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   constructor(configService: ConfigService) {
-    const connectionString = configService.getOrThrow<string>('DATABASE_URL');
+    const connectionString =
+      configService.get<string>('DATABASE_URL') ||
+      configService.get<string>('MERO_SHOP_DATABASE_URL');
+    if (!connectionString) {
+      throw new Error('DATABASE_URL or MERO_SHOP_DATABASE_URL must be configured');
+    }
     const adapter = new PrismaPg({ connectionString });
     super({ adapter });
   }

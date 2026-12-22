@@ -13,6 +13,6 @@ export default defineConfig({
     seed: "node --env-file-if-exists=.env prisma/seed.ts",
   },
   datasource: {
-    url: process.env["DATABASE_URL"],
+    url: process.env["DATABASE_URL"] || process.env["MERO_SHOP_DATABASE_URL"],
   },
 });
