@@ -17,6 +17,10 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   }
 
   async onModuleInit() {
+    if (process.env.VERCEL) {
+      // Serverless cold starts connect lazily on first query to avoid blocking boot.
+      return;
+    }
     await this.$connect();
   }
 
