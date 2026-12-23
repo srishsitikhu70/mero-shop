@@ -3,7 +3,6 @@ import {
   ConflictException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Role } from '../generated/prisma/enums.js';
 import { AuthService } from './auth.service.js';
@@ -23,7 +22,6 @@ describe('AuthService', () => {
       deleteMany: ReturnType<typeof vi.fn>;
     };
   };
-  let configService: { get: ReturnType<typeof vi.fn> };
 
   const now = new Date('2026-12-14T00:00:00.000Z');
 
@@ -40,10 +38,7 @@ describe('AuthService', () => {
         deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
     };
-    configService = {
-      get: vi.fn().mockReturnValue('test-secret'),
-    };
-    service = new AuthService(prisma as never, configService as unknown as ConfigService);
+    service = new AuthService(prisma as never);
   });
 
   it('registers a customer with CUSTOMER role and creates a DB session', async () => {

@@ -6,7 +6,6 @@ import {
   Optional,
   UnauthorizedException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { Role } from '../generated/prisma/enums.js';
 import type { User } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -29,7 +28,6 @@ const MIN_PASSWORD_LENGTH = 8;
 export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly configService: ConfigService,
     @Optional() private readonly rbacService?: RbacService,
   ) {}
 

@@ -1,17 +1,8 @@
-import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 
 const scryptAsync = promisify(scrypt);
 const SCRYPT_KEY_LENGTH = 64;
-
-export interface JwtClaims {
-  sub: number;
-  email: string;
-  role: string;
-  name: string | null;
-  iat: number;
-  exp: number;
-}
 
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16).toString('hex');
@@ -67,71 +58,4 @@ export function extractSessionToken(
   }
 
   return null;
-}
-
-export function signJwt(
-  payload: Omit<JwtClaims, 'iat' | 'exp'>,
-  secret: string,
-  expiresInSeconds: number,
-): string {
-  const now = Math.floor(Date.now() / 1000);
-  const fullPayload: JwtClaims = {
-    ...payload,
-    iat: now,
-    exp: now + expiresInSeconds,
-  };
-
-  const headerEncoded = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString(
-    'base64url',
-  );
-  const payloadEncoded = Buffer.from(JSON.stringify(fullPayload)).toString('base64url');
-  const signingInput = `${headerEncoded}.${payloadEncoded}`;
-  const signature = createHmac('sha256', secret).update(signingInput).digest('base64url');
-
-  return `${signingInput}.${signature}`;
-}
-
-export function verifyJwt(token: string, secret: string): JwtClaims {
-  const parts = token.split('.');
-  if (parts.length !== 3) {
-    throw new Error('Malformed token');
-  }
-
-  const [headerEncoded, payloadEncoded, signatureEncoded] = parts;
-  if (!headerEncoded || !payloadEncoded || !signatureEncoded) {
-    throw new Error('Malformed token');
-  }
-
-  let header: { alg?: unknown };
-  try {
-    header = JSON.parse(Buffer.from(headerEncoded, 'base64url').toString('utf8')) as {
-      alg?: unknown;
-    };
-  } catch {
-    throw new Error('Malformed token header');
-  }
-  if (header?.alg !== 'HS256') {
-    throw new Error('Unsupported token algorithm');
-  }
-
-  const signingInput = `${headerEncoded}.${payloadEncoded}`;
-  const expectedSig = createHmac('sha256', secret).update(signingInput).digest();
-  const actualSig = Buffer.from(signatureEncoded, 'base64url');
-
-  if (expectedSig.length !== actualSig.length || !timingSafeEqual(expectedSig, actualSig)) {
-    throw new Error('Invalid token signature');
-  }
-
-  let claims: JwtClaims;
-  try {
-    claims = JSON.parse(Buffer.from(payloadEncoded, 'base64url').toString('utf8')) as JwtClaims;
-  } catch {
-    throw new Error('Malformed token payload');
-  }
-  const now = Math.floor(Date.now() / 1000);
-  if (typeof claims.exp !== 'number' || claims.exp <= now) {
-    throw new Error('Token expired');
-  }
-
-  return claims;
 }
