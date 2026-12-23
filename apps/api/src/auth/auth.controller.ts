@@ -13,13 +13,17 @@ import {
   Patch,
   Post,
   Query,
+  Req,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import type { CookieOptions, Request, Response } from 'express';
 import { Role } from '../generated/prisma/enums.js';
 import { Permissions } from '../rbac/decorators/permissions.decorator.js';
 import { PermissionsGuard } from '../rbac/guards/permissions.guard.js';
 import { DEFAULT_ROLE_PERMISSIONS } from '../rbac/rbac.constants.js';
 import { RbacService } from '../rbac/rbac.service.js';
+import { ACCESS_TOKEN_COOKIE, ACCESS_TOKEN_TTL_SECONDS } from './auth.constants.js';
 import type {
   AuthenticatedUser,
   CreateUserDto,
@@ -28,8 +32,21 @@ import type {
   UpdateUserStatusDto,
 } from './auth.types.js';
 import { AuthService } from './auth.service.js';
+import { extractSessionToken } from './crypto.util.js';
 import { CurrentUser } from './decorators/current-user.decorator.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
+
+function getSessionCookieOptions(): CookieOptions {
+  const isCrossSiteHttps =
+    process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
+  return {
+    httpOnly: true,
+    secure: isCrossSiteHttps,
+    sameSite: isCrossSiteHttps ? 'none' : 'lax',
+    path: '/',
+    maxAge: ACCESS_TOKEN_TTL_SECONDS * 1000,
+  };
+}
 
 @Controller('auth')
 export class AuthController {
@@ -39,20 +56,36 @@ export class AuthController {
   ) {}
 
   @Post('register')
-  register(@Body() body: RegisterDto) {
-    return this.authService.registerCustomer(body);
+  async register(
+    @Body() body: RegisterDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.authService.registerCustomer(body);
+    res.cookie(ACCESS_TOKEN_COOKIE, result.accessToken, getSessionCookieOptions());
+    return result;
   }
 
   @Post('login')
   @HttpCode(HttpStatus.OK)
-  login(@Body() body: LoginDto) {
-    return this.authService.login(body);
+  async login(
+    @Body() body: LoginDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.authService.login(body);
+    res.cookie(ACCESS_TOKEN_COOKIE, result.accessToken, getSessionCookieOptions());
+    return result;
   }
 
   @Post('logout')
   @HttpCode(HttpStatus.OK)
-  logout() {
-    return this.authService.logout();
+  async logout(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const token = extractSessionToken(req.headers.authorization, req.headers.cookie);
+    const { maxAge: _maxAge, ...clearOptions } = getSessionCookieOptions();
+    res.clearCookie(ACCESS_TOKEN_COOKIE, clearOptions);
+    return this.authService.logout(token);
   }
 
   @Get('me')

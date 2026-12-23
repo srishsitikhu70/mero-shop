@@ -7,7 +7,7 @@ import { ConfigService } from '@nestjs/config';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Role } from '../generated/prisma/enums.js';
 import { AuthService } from './auth.service.js';
-import { hashPassword, verifyJwt } from './crypto.util.js';
+import { hashPassword, hashSessionToken } from './crypto.util.js';
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -17,6 +17,10 @@ describe('AuthService', () => {
       create: ReturnType<typeof vi.fn>;
       findMany: ReturnType<typeof vi.fn>;
       update: ReturnType<typeof vi.fn>;
+    };
+    session: {
+      create: ReturnType<typeof vi.fn>;
+      deleteMany: ReturnType<typeof vi.fn>;
     };
   };
   let configService: { get: ReturnType<typeof vi.fn> };
@@ -31,6 +35,10 @@ describe('AuthService', () => {
         findMany: vi.fn(),
         update: vi.fn(),
       },
+      session: {
+        create: vi.fn().mockResolvedValue({ id: 1 }),
+        deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
     };
     configService = {
       get: vi.fn().mockReturnValue('test-secret'),
@@ -38,7 +46,7 @@ describe('AuthService', () => {
     service = new AuthService(prisma as never, configService as unknown as ConfigService);
   });
 
-  it('registers a customer with CUSTOMER role and returns a JWT accessToken', async () => {
+  it('registers a customer with CUSTOMER role and creates a DB session', async () => {
     prisma.user.findUnique.mockResolvedValue(null);
     prisma.user.create.mockResolvedValue({
       id: 1,
@@ -66,11 +74,15 @@ describe('AuthService', () => {
       }),
     );
     expect(result.user.role).toBe(Role.CUSTOMER);
-    expect(result.accessToken).toBeTruthy();
+    expect(result.accessToken).toMatch(/^[a-f0-9]{64}$/);
     expect('passwordHash' in result.user).toBe(false);
-    const claims = verifyJwt(result.accessToken, 'test-secret');
-    expect(claims.sub).toBe(1);
-    expect(claims.role).toBe(Role.CUSTOMER);
+    expect(prisma.session.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        userId: 1,
+        tokenHash: hashSessionToken(result.accessToken),
+        expiresAt: expect.any(Date),
+      }),
+    });
   });
 
   it('rejects duplicate email registration', async () => {
@@ -93,7 +105,7 @@ describe('AuthService', () => {
     ).rejects.toThrow(BadRequestException);
   });
 
-  it('logs in an active user across roles (STAFF, ADMIN, CUSTOMER)', async () => {
+  it('logs in an active user across roles and persists session hash in DB', async () => {
     const passwordHash = await hashPassword('staffpass123');
     prisma.user.findUnique.mockResolvedValue({
       id: 2,
@@ -112,9 +124,45 @@ describe('AuthService', () => {
     });
 
     expect(result.user.role).toBe(Role.STAFF);
-    expect(result.accessToken).toBeTruthy();
-    const claims = verifyJwt(result.accessToken, 'test-secret');
-    expect(claims.role).toBe(Role.STAFF);
+    expect(result.accessToken).toMatch(/^[a-f0-9]{64}$/);
+    expect(prisma.session.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        userId: 2,
+        tokenHash: hashSessionToken(result.accessToken),
+        expiresAt: expect.any(Date),
+      }),
+    });
+  });
+
+  it('revokes the DB session on logout', async () => {
+    await service.logout('abc123token');
+    expect(prisma.session.deleteMany).toHaveBeenCalledWith({
+      where: { tokenHash: hashSessionToken('abc123token') },
+    });
+  });
+
+  it('revokes all user sessions when deactivating a user', async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      id: 5,
+      email: 'cust@example.com',
+      name: 'Customer',
+      role: Role.CUSTOMER,
+      isActive: true,
+    });
+    prisma.user.update.mockResolvedValue({
+      id: 5,
+      email: 'cust@example.com',
+      name: 'Customer',
+      role: Role.CUSTOMER,
+      isActive: false,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await service.updateUserStatus(5, false, 1);
+    expect(prisma.session.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 5 },
+    });
   });
 
   it('rejects login for deactivated users', async () => {

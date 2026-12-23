@@ -12,7 +12,7 @@ import type { User } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DEFAULT_ROLE_PERMISSIONS, type Permission } from '../rbac/rbac.constants.js';
 import { RbacService } from '../rbac/rbac.service.js';
-import { ACCESS_TOKEN_TTL_SECONDS, DEFAULT_JWT_SECRET } from './auth.constants.js';
+import { ACCESS_TOKEN_TTL_SECONDS } from './auth.constants.js';
 import type {
   AuthTokensResponse,
   CreateUserDto,
@@ -20,7 +20,7 @@ import type {
   RegisterDto,
   SanitizedUser,
 } from './auth.types.js';
-import { hashPassword, signJwt, verifyPassword } from './crypto.util.js';
+import { generateSessionToken, hashPassword, hashSessionToken, verifyPassword } from './crypto.util.js';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 8;
@@ -80,7 +80,12 @@ export class AuthService {
     return this.issueAccessToken(user);
   }
 
-  logout(): { message: string } {
+  async logout(token?: string | null): Promise<{ message: string }> {
+    if (token) {
+      await this.prisma.session.deleteMany?.({
+        where: { tokenHash: hashSessionToken(token) },
+      });
+    }
     return { message: 'Logged out successfully' };
   }
 
@@ -179,6 +184,10 @@ export class AuthService {
       data: { isActive },
     });
 
+    if (!isActive) {
+      await this.prisma.session.deleteMany?.({ where: { userId } });
+    }
+
     return this.sanitizeUser(updated);
   }
 
@@ -226,6 +235,10 @@ export class AuthService {
       },
     });
 
+    if (dto?.isActive === false) {
+      await this.prisma.session.deleteMany?.({ where: { userId } });
+    }
+
     return this.sanitizeUser(updated);
   }
 
@@ -262,21 +275,17 @@ export class AuthService {
   }
 
   private async issueAccessToken(user: User): Promise<AuthTokensResponse> {
-    const configuredSecret = this.configService.get<string>('JWT_SECRET')?.trim();
-    if (!configuredSecret && this.configService.get<string>('NODE_ENV') === 'production') {
-      throw new Error('JWT_SECRET environment variable must be set in production');
-    }
-    const secret = configuredSecret || DEFAULT_JWT_SECRET;
-    const accessToken = signJwt(
-      {
-        sub: user.id,
-        email: user.email,
-        role: user.role,
-        name: user.name,
+    const accessToken = generateSessionToken();
+    const tokenHash = hashSessionToken(accessToken);
+    const expiresAt = new Date(Date.now() + ACCESS_TOKEN_TTL_SECONDS * 1000);
+
+    await this.prisma.session.create({
+      data: {
+        userId: user.id,
+        tokenHash,
+        expiresAt,
       },
-      secret,
-      ACCESS_TOKEN_TTL_SECONDS,
-    );
+    });
 
     const permissions = await this.resolvePermissions(user.role);
     return {

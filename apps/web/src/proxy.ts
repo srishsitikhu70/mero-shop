@@ -1,24 +1,19 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
-const ACCESS_TOKEN_COOKIE = 'accessToken';
+const SESSION_ROLE_COOKIE = 'mero_role';
 const AUTH_PAGES = new Set(['/login', '/register']);
 
-interface TokenPayload {
+interface SessionRolePayload {
   role?: string;
   exp?: number;
 }
 
-function decodeJwtPayload(token: string): TokenPayload | null {
-  const parts = token.split('.');
-  if (parts.length !== 3 || !parts[1]) {
-    return null;
-  }
-
+function decodeSessionRole(raw: string): SessionRolePayload | null {
   try {
-    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const base64 = raw.replace(/-/g, '+').replace(/_/g, '/');
     const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
     const json = atob(padded);
-    return JSON.parse(json) as TokenPayload;
+    return JSON.parse(json) as SessionRolePayload;
   } catch {
     return null;
   }
@@ -45,24 +40,24 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const token = request.cookies.get(ACCESS_TOKEN_COOKIE)?.value;
-  const payload = token ? decodeJwtPayload(token) : null;
+  const rawCookie = request.cookies.get(SESSION_ROLE_COOKIE)?.value;
+  const payload = rawCookie ? decodeSessionRole(rawCookie) : null;
   const now = Math.floor(Date.now() / 1000);
-  const hasValidToken = Boolean(
+  const hasValidSession = Boolean(
     payload && typeof payload.exp === 'number' && payload.exp > now,
   );
 
   // Clean up expired or malformed cookie when present
-  if (token && !hasValidToken) {
+  if (rawCookie && !hasValidSession) {
     const response = isAdminRoute
       ? NextResponse.redirect(new URL('/login', request.url))
       : NextResponse.next();
-    response.cookies.delete(ACCESS_TOKEN_COOKIE);
+    response.cookies.delete(SESSION_ROLE_COOKIE);
     return response;
   }
 
   if (isAdminRoute) {
-    if (!hasValidToken) {
+    if (!hasValidSession) {
       return NextResponse.redirect(new URL('/login', request.url));
     }
     if (payload?.role === 'CUSTOMER') {
@@ -71,11 +66,11 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  if (isHomePage && hasValidToken && payload?.role === 'ADMIN') {
+  if (isHomePage && hasValidSession && payload?.role === 'ADMIN') {
     return NextResponse.redirect(new URL('/admin', request.url));
   }
 
-  if (isAuthPage && hasValidToken) {
+  if (isAuthPage && hasValidSession) {
     return NextResponse.redirect(new URL(getDashboardPath(payload?.role), request.url));
   }
 

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { api, getStoredToken } from '@/lib/api';
+import { api } from '@/lib/api';
 
 export interface CartItemEntry {
   variantId: number;
@@ -36,6 +36,8 @@ interface ServerCartResponse {
 interface CartState {
   items: CartItemEntry[];
   error: string | null;
+  isAuthenticated: boolean;
+  setAuthenticated: (authenticated: boolean) => void;
   clearError: () => void;
   addItem: (item: CartItemEntry) => Promise<boolean>;
   updateQuantity: (variantId: number, quantity: number) => Promise<void>;
@@ -64,13 +66,15 @@ export const useCartStore = create<CartState>()(
     (set, get) => ({
       items: [],
       error: null,
+      isAuthenticated: false,
+
+      setAuthenticated: (authenticated) => set({ isAuthenticated: authenticated }),
 
       clearError: () => set({ error: null }),
 
       addItem: async (incoming) => {
         set({ error: null });
-        const token = getStoredToken();
-        if (token) {
+        if (get().isAuthenticated) {
           try {
             const { data } = await api.post<ServerCartResponse>('/cart/items', {
               variantId: incoming.variantId,
@@ -109,8 +113,7 @@ export const useCartStore = create<CartState>()(
 
       updateQuantity: async (variantId, quantity) => {
         set({ error: null });
-        const token = getStoredToken();
-        if (token) {
+        if (get().isAuthenticated) {
           try {
             const { data } = await api.patch<ServerCartResponse>(`/cart/items/${variantId}`, {
               quantity,
@@ -145,8 +148,7 @@ export const useCartStore = create<CartState>()(
 
       removeItem: async (variantId) => {
         set({ error: null });
-        const token = getStoredToken();
-        if (token) {
+        if (get().isAuthenticated) {
           try {
             const { data } = await api.delete<ServerCartResponse>(`/cart/items/${variantId}`);
             set({ items: mapServerItems(data) });
@@ -160,8 +162,7 @@ export const useCartStore = create<CartState>()(
       },
 
       syncWithServer: async (options) => {
-        const token = getStoredToken();
-        if (!token) return;
+        if (!get().isAuthenticated) return;
 
         const shouldMerge = options?.merge === true;
 

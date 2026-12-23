@@ -8,14 +8,14 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { ApiError, saveToken } from '@/lib/api';
+import { ApiError } from '@/lib/api';
 import {
-  clearToken,
+  clearFrontendSessionCookie,
   fetchMe,
-  getStoredToken,
   loginRequest,
   logoutRequest,
   registerCustomerRequest,
+  syncFrontendSessionCookie,
   type AuthUser,
 } from '@/lib/auth';
 import { useCartStore } from '@/store/cart';
@@ -38,20 +38,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const refreshUser = useCallback(async () => {
-    const accessToken = getStoredToken();
-    if (!accessToken) {
-      setUser(null);
-      setLoading(false);
-      return;
-    }
-
     try {
       const profile = await fetchMe();
       setUser(profile);
+      useCartStore.getState().setAuthenticated(true);
+      void syncFrontendSessionCookie(profile.role);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        clearToken();
         setUser(null);
+        useCartStore.getState().setAuthenticated(false);
+        void clearFrontendSessionCookie();
       }
     } finally {
       setLoading(false);
@@ -59,25 +55,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const accessToken = getStoredToken();
-    if (!accessToken) {
-      queueMicrotask(() => {
-        setUser(null);
-        setLoading(false);
-      });
-      return;
-    }
-
     fetchMe()
       .then((profile) => {
-        saveToken(accessToken);
         setUser(profile);
+        useCartStore.getState().setAuthenticated(true);
+        void syncFrontendSessionCookie(profile.role);
         void useCartStore.getState().syncWithServer({ merge: false });
       })
       .catch((err) => {
         if (err instanceof ApiError && err.status === 401) {
-          clearToken();
           setUser(null);
+          useCartStore.getState().setAuthenticated(false);
+          void clearFrontendSessionCookie();
         }
       })
       .finally(() => {
@@ -88,6 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (email: string, password: string) => {
     const res = await loginRequest(email, password);
     setUser(res.user);
+    useCartStore.getState().setAuthenticated(true);
     await useCartStore.getState().syncWithServer({ merge: true });
     return res.user;
   }, []);
@@ -95,6 +85,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const register = useCallback(async (email: string, password: string, name?: string) => {
     const res = await registerCustomerRequest(email, password, name);
     setUser(res.user);
+    useCartStore.getState().setAuthenticated(true);
     await useCartStore.getState().syncWithServer({ merge: true });
     return res.user;
   }, []);
@@ -103,7 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await logoutRequest();
     } finally {
-      clearToken();
+      useCartStore.getState().setAuthenticated(false);
       useCartStore.getState().clearLocalCart();
       setUser(null);
     }

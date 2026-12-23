@@ -1,6 +1,6 @@
-import { api, API_URL, clearToken, getStoredToken, saveToken } from '@/lib/api';
+import { api, API_URL } from '@/lib/api';
 
-export { API_URL, clearToken, getStoredToken, saveToken };
+export { API_URL };
 
 export type Role = 'ADMIN' | 'STAFF' | 'CUSTOMER';
 
@@ -67,9 +67,31 @@ export function getRoleHomePath(role: Role): string {
   }
 }
 
+export async function syncFrontendSessionCookie(role: Role): Promise<void> {
+  if (typeof window === 'undefined') return;
+  try {
+    await fetch('/api/session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role }),
+    });
+  } catch {
+    // Non-fatal navigation hint cookie
+  }
+}
+
+export async function clearFrontendSessionCookie(): Promise<void> {
+  if (typeof window === 'undefined') return;
+  try {
+    await fetch('/api/session', { method: 'DELETE' });
+  } catch {
+    // Non-fatal navigation hint cookie
+  }
+}
+
 export async function loginRequest(email: string, password: string): Promise<AuthResponse> {
   const { data } = await api.post<AuthResponse>('/auth/login', { email, password });
-  saveToken(data.accessToken);
+  await syncFrontendSessionCookie(data.user.role);
   return data;
 }
 
@@ -79,7 +101,7 @@ export async function registerCustomerRequest(
   name?: string,
 ): Promise<AuthResponse> {
   const { data } = await api.post<AuthResponse>('/auth/register', { email, password, name });
-  saveToken(data.accessToken);
+  await syncFrontendSessionCookie(data.user.role);
   return data;
 }
 
@@ -87,7 +109,7 @@ export async function logoutRequest(): Promise<void> {
   try {
     await api.post('/auth/logout');
   } finally {
-    clearToken();
+    await clearFrontendSessionCookie();
   }
 }
 

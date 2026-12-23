@@ -1,14 +1,13 @@
-import { Body, Controller, Get, Headers, Param, Post } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { DEFAULT_JWT_SECRET } from '../auth/auth.constants.js';
-import { verifyJwt } from '../auth/crypto.util.js';
+import { Body, Controller, Get, Headers, Optional, Param, Post } from '@nestjs/common';
+import { extractSessionToken, hashSessionToken } from '../auth/crypto.util.js';
+import { PrismaService } from '../prisma/prisma.service.js';
 import { ReviewsService, type CreateReviewDto } from './reviews.service.js';
 
 @Controller('products/:slug/reviews')
 export class ReviewsController {
   constructor(
     private readonly reviewsService: ReviewsService,
-    private readonly configService: ConfigService,
+    @Optional() private readonly prisma?: PrismaService,
   ) {}
 
   @Get()
@@ -17,47 +16,40 @@ export class ReviewsController {
   }
 
   @Post()
-  createReview(
+  async createReview(
     @Param('slug') slug: string,
     @Body() body: CreateReviewDto,
     @Headers('authorization') authHeader?: string,
     @Headers('cookie') cookieHeader?: string,
   ) {
-    const authUser = this.tryExtractUser(authHeader, cookieHeader);
+    const authUser = await this.tryExtractUser(authHeader, cookieHeader);
     return this.reviewsService.createForProductSlug(slug, body, authUser);
   }
 
-  private tryExtractUser(
+  private async tryExtractUser(
     authHeader?: string,
     cookieHeader?: string,
-  ): { sub: number; name: string | null; email: string } | null {
-    let token: string | null = null;
-    if (authHeader) {
-      const [scheme, value] = authHeader.split(' ');
-      if (scheme?.toLowerCase() === 'bearer' && value) {
-        token = value;
-      }
-    }
-
-    if (!token && cookieHeader) {
-      for (const part of cookieHeader.split(';')) {
-        const [key, ...valueParts] = part.trim().split('=');
-        if (key === 'accessToken' && valueParts.length > 0) {
-          token = decodeURIComponent(valueParts.join('='));
-          break;
-        }
-      }
-    }
-
-    if (!token) return null;
+  ): Promise<{ sub: number; name: string | null; email: string } | null> {
+    const token = extractSessionToken(authHeader, cookieHeader);
+    if (!token || !this.prisma?.session?.findUnique) return null;
 
     try {
-      const secret = this.configService.get<string>('JWT_SECRET') || DEFAULT_JWT_SECRET;
-      const claims = verifyJwt(token, secret);
+      const tokenHash = hashSessionToken(token);
+      const session = await this.prisma.session.findUnique({
+        where: { tokenHash },
+        include: {
+          user: {
+            select: { id: true, name: true, email: true, isActive: true },
+          },
+        },
+      });
+      if (!session || session.expiresAt.getTime() <= Date.now() || !session.user?.isActive) {
+        return null;
+      }
       return {
-        sub: claims.sub,
-        name: claims.name,
-        email: claims.email,
+        sub: session.user.id,
+        name: session.user.name,
+        email: session.user.email,
       };
     } catch {
       return null;
