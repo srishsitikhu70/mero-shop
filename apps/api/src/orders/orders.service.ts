@@ -6,9 +6,9 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import { OrderStatus, PaymentMethod, PaymentStatus } from '../generated/prisma/enums.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { OrderStatus, PaymentMethod, PaymentStatus } from '../generated/prisma/enums.js';
+import { OrdersRepository } from './orders.repository.js';
 import { PayBridgePaymentStrategy } from './payment/paybridge-payment.strategy.js';
 import { PaymentStrategyRegistry } from './payment/payment-strategy.registry.js';
 
@@ -61,7 +61,7 @@ const FLAT_SHIPPING_FEE = 5;
 @Injectable()
 export class OrdersService {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly ordersRepository: OrdersRepository,
     private readonly paymentRegistry: PaymentStrategyRegistry,
     @Optional() private readonly payBridgeStrategy?: PayBridgePaymentStrategy,
   ) {}
@@ -72,20 +72,9 @@ export class OrdersService {
       this.payBridgeStrategy?.assertConfigured?.();
     }
 
-    const { order, resolvedAddress, cartId, cartItemsSnapshot } = await this.prisma.$transaction(
-      async (tx) => {
-        const cart = await tx.cart.findUnique({
-          where: { userId },
-          include: {
-            items: {
-              include: {
-                variant: {
-                  include: { product: true },
-                },
-              },
-            },
-          },
-        });
+    const { order, resolvedAddress, cartId, cartItemsSnapshot } =
+      await this.ordersRepository.runTransaction(async (tx) => {
+        const cart = await this.ordersRepository.findCartWithItems(tx, userId);
 
         if (!cart || cart.items.length === 0) {
           throw new BadRequestException('Your cart is empty');
@@ -100,7 +89,7 @@ export class OrdersService {
           paymentMethod: requestedMethod,
         });
 
-        await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
+        await this.ordersRepository.clearCartItems(tx, cart.id);
 
         return {
           order: created,
@@ -111,8 +100,7 @@ export class OrdersService {
             quantity: item.quantity,
           })),
         };
-      },
-    );
+      });
 
     return this.attachCheckoutSessionIfNeeded(
       order,
@@ -146,12 +134,9 @@ export class OrdersService {
       this.payBridgeStrategy?.assertConfigured?.();
     }
 
-    const order = await this.prisma.$transaction(async (tx) => {
+    const order = await this.ordersRepository.runTransaction(async (tx) => {
       const variantIds = Array.from(mergedQuantities.keys());
-      const variants = await tx.productVariant.findMany({
-        where: { id: { in: variantIds } },
-        include: { product: true },
-      });
+      const variants = await this.ordersRepository.findVariantsWithProduct(tx, variantIds);
 
       const variantMap = new Map(variants.map((v) => [v.id, v]));
       const lineItems: CheckoutLineItem[] = [];
@@ -185,10 +170,7 @@ export class OrdersService {
       throw new BadRequestException('Valid orderId is required');
     }
 
-    const order = await this.prisma.order.findUnique({
-      where: { id: orderId },
-      include: { items: true },
-    });
+    const order = await this.ordersRepository.findOrderWithItems(orderId);
     if (!order) {
       throw new NotFoundException('Order not found');
     }
@@ -230,15 +212,11 @@ export class OrdersService {
       throw new BadRequestException('Payment amount mismatch');
     }
 
-    const updated = await this.prisma.order.update({
-      where: { id: order.id },
-      data: {
-        paymentStatus: PaymentStatus.PAID,
-        paymentSessionId: resolvedSessionId,
-        orderStatus:
-          order.orderStatus === OrderStatus.PENDING ? OrderStatus.CONFIRMED : order.orderStatus,
-      },
-      include: { items: true },
+    const updated = await this.ordersRepository.updateOrder(order.id, {
+      paymentStatus: PaymentStatus.PAID,
+      paymentSessionId: resolvedSessionId,
+      orderStatus:
+        order.orderStatus === OrderStatus.PENDING ? OrderStatus.CONFIRMED : order.orderStatus,
     });
 
     return this.formatVerificationResponse(updated);
@@ -290,54 +268,21 @@ export class OrdersService {
         shippingAddress,
       });
     } catch (err) {
-      await this.rollbackFailedPayBridgeOrder(order.id, order.items ?? [], cartRestore);
+      await this.ordersRepository.rollbackFailedPayBridgeOrder(
+        order.id,
+        order.items ?? [],
+        cartRestore,
+      );
       throw err;
     }
 
-    await this.prisma.order.update({
-      where: { id: order.id },
-      data: { paymentSessionId: session.sessionId },
-    });
+    await this.ordersRepository.updateOrderPaymentSession(order.id, session.sessionId);
 
     return {
       ...order,
       paymentSessionId: session.sessionId,
       checkoutUrl: session.checkoutUrl,
     };
-  }
-
-  private async rollbackFailedPayBridgeOrder(
-    orderId: number,
-    items: Array<{ variantId: number; quantity: number }>,
-    cartRestore?: { cartId: number; cartItemsSnapshot: Array<{ variantId: number; quantity: number }> },
-  ) {
-    await this.prisma.$transaction(async (tx) => {
-      for (const item of items) {
-        await tx.productVariant.update({
-          where: { id: item.variantId },
-          data: { stock: { increment: item.quantity } },
-        });
-      }
-      await tx.order.delete({ where: { id: orderId } });
-      if (cartRestore && cartRestore.cartItemsSnapshot.length > 0) {
-        for (const item of cartRestore.cartItemsSnapshot) {
-          await tx.cartItem.upsert({
-            where: {
-              cartId_variantId: {
-                cartId: cartRestore.cartId,
-                variantId: item.variantId,
-              },
-            },
-            update: { quantity: { increment: item.quantity } },
-            create: {
-              cartId: cartRestore.cartId,
-              variantId: item.variantId,
-              quantity: item.quantity,
-            },
-          });
-        }
-      }
-    });
   }
 
   private async createOrderFromItems(
@@ -367,15 +312,11 @@ export class OrdersService {
         throw new BadRequestException(`${item.variant.product.name} is no longer available`);
       }
 
-      const updated = await tx.productVariant.updateMany({
-        where: {
-          id: item.variantId,
-          stock: { gte: item.quantity },
-        },
-        data: {
-          stock: { decrement: item.quantity },
-        },
-      });
+      const updated = await this.ordersRepository.decrementVariantStock(
+        tx,
+        item.variantId,
+        item.quantity,
+      );
 
       if (updated.count === 0) {
         throw new BadRequestException(
@@ -403,41 +344,27 @@ export class OrdersService {
       .toString('hex')
       .toUpperCase()}`;
 
-    return tx.order.create({
-      data: {
-        orderNumber,
-        userId: params.userId,
-        paymentMethod: paymentResult.paymentMethod,
-        paymentStatus: paymentResult.paymentStatus,
-        orderStatus: OrderStatus.PENDING,
-        subtotal: subtotal.toFixed(2),
-        shippingFee: shippingFee.toFixed(2),
-        total: total.toFixed(2),
-        shippingAddress: params.shippingAddress as unknown as Prisma.InputJsonValue,
-        deliveryNotes: params.deliveryNotes?.trim() || null,
-        items: {
-          create: orderItemsData,
-        },
-      },
-      include: {
-        items: true,
-      },
+    return this.ordersRepository.createOrder(tx, {
+      orderNumber,
+      userId: params.userId,
+      paymentMethod: paymentResult.paymentMethod,
+      paymentStatus: paymentResult.paymentStatus,
+      orderStatus: OrderStatus.PENDING,
+      subtotal: subtotal.toFixed(2),
+      shippingFee: shippingFee.toFixed(2),
+      total: total.toFixed(2),
+      shippingAddress: params.shippingAddress as unknown as Prisma.InputJsonValue,
+      deliveryNotes: params.deliveryNotes?.trim() || null,
+      items: orderItemsData,
     });
   }
 
   listMyOrders(userId: number) {
-    return this.prisma.order.findMany({
-      where: { userId },
-      orderBy: { createdAt: 'desc' },
-      include: { items: true },
-    });
+    return this.ordersRepository.findOrdersByUserId(userId);
   }
 
   async getMyOrder(userId: number, orderId: number) {
-    const order = await this.prisma.order.findUnique({
-      where: { id: orderId },
-      include: { items: true },
-    });
+    const order = await this.ordersRepository.findOrderWithItems(orderId);
     if (!order) {
       throw new NotFoundException('Order not found');
     }
@@ -448,11 +375,8 @@ export class OrdersService {
   }
 
   async cancelOrder(userId: number, orderId: number) {
-    return this.prisma.$transaction(async (tx) => {
-      const order = await tx.order.findUnique({
-        where: { id: orderId },
-        include: { items: true },
-      });
+    return this.ordersRepository.runTransaction(async (tx) => {
+      const order = await this.ordersRepository.findOrderWithItems(orderId, tx);
 
       if (!order) {
         throw new NotFoundException('Order not found');
@@ -464,35 +388,24 @@ export class OrdersService {
         throw new BadRequestException('Only PENDING orders can be cancelled');
       }
 
-      const claimed = await tx.order.updateMany({
-        where: {
-          id: orderId,
-          userId,
-          orderStatus: OrderStatus.PENDING,
-        },
-        data: {
-          orderStatus: OrderStatus.CANCELLED,
-          ...(order.paymentStatus !== PaymentStatus.PAID
-            ? { paymentStatus: PaymentStatus.FAILED }
-            : {}),
-        },
-      });
+      const claimed = await this.ordersRepository.claimOrderForCancellation(
+        tx,
+        orderId,
+        userId,
+        OrderStatus.CANCELLED,
+        OrderStatus.PENDING,
+        order.paymentStatus !== PaymentStatus.PAID ? PaymentStatus.FAILED : undefined,
+      );
 
       if (claimed.count === 0) {
         throw new BadRequestException('Only PENDING orders can be cancelled');
       }
 
       for (const item of order.items) {
-        await tx.productVariant.update({
-          where: { id: item.variantId },
-          data: { stock: { increment: item.quantity } },
-        });
+        await this.ordersRepository.incrementVariantStock(tx, item.variantId, item.quantity);
       }
 
-      return tx.order.findUnique({
-        where: { id: orderId },
-        include: { items: true },
-      });
+      return this.ordersRepository.findOrderWithItems(orderId, tx);
     });
   }
 
@@ -502,7 +415,7 @@ export class OrdersService {
     dto: CheckoutDto,
   ): Promise<ShippingAddressInput> {
     if (dto?.addressId) {
-      const saved = await tx.address.findUnique({ where: { id: Number(dto.addressId) } });
+      const saved = await this.ordersRepository.findAddressById(tx, Number(dto.addressId));
       if (!saved || saved.userId !== userId) {
         throw new BadRequestException('Invalid shipping address selected');
       }

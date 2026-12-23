@@ -7,46 +7,46 @@ import { PaymentStrategyRegistry } from './payment/payment-strategy.registry.js'
 
 describe('OrdersService', () => {
   let service: OrdersService;
-  let prisma: {
-    cart: { findUnique: ReturnType<typeof vi.fn> };
-    cartItem: { deleteMany: ReturnType<typeof vi.fn> };
-    address: { findUnique: ReturnType<typeof vi.fn> };
-    productVariant: {
-      findMany: ReturnType<typeof vi.fn>;
-      updateMany: ReturnType<typeof vi.fn>;
-      update: ReturnType<typeof vi.fn>;
-    };
-    order: {
-      create: ReturnType<typeof vi.fn>;
-      findUnique: ReturnType<typeof vi.fn>;
-      update: ReturnType<typeof vi.fn>;
-      updateMany: ReturnType<typeof vi.fn>;
-      delete: ReturnType<typeof vi.fn>;
-    };
-    $transaction: ReturnType<typeof vi.fn>;
+  let ordersRepository: {
+    runTransaction: ReturnType<typeof vi.fn>;
+    findCartWithItems: ReturnType<typeof vi.fn>;
+    clearCartItems: ReturnType<typeof vi.fn>;
+    findVariantsWithProduct: ReturnType<typeof vi.fn>;
+    decrementVariantStock: ReturnType<typeof vi.fn>;
+    incrementVariantStock: ReturnType<typeof vi.fn>;
+    findAddressById: ReturnType<typeof vi.fn>;
+    createOrder: ReturnType<typeof vi.fn>;
+    findOrderWithItems: ReturnType<typeof vi.fn>;
+    findOrdersByUserId: ReturnType<typeof vi.fn>;
+    updateOrder: ReturnType<typeof vi.fn>;
+    updateOrderPaymentSession: ReturnType<typeof vi.fn>;
+    claimOrderForCancellation: ReturnType<typeof vi.fn>;
+    rollbackFailedPayBridgeOrder: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(() => {
-    prisma = {
-      cart: { findUnique: vi.fn() },
-      cartItem: { deleteMany: vi.fn() },
-      address: { findUnique: vi.fn() },
-      productVariant: { findMany: vi.fn(), updateMany: vi.fn(), update: vi.fn() },
-      order: {
-        create: vi.fn(),
-        findUnique: vi.fn(),
-        update: vi.fn(),
-        updateMany: vi.fn(),
-        delete: vi.fn(),
-      },
-      $transaction: vi.fn((cb: (tx: typeof prisma) => unknown) => cb(prisma)),
+    ordersRepository = {
+      runTransaction: vi.fn((cb: (tx: unknown) => unknown) => cb({})),
+      findCartWithItems: vi.fn(),
+      clearCartItems: vi.fn(),
+      findVariantsWithProduct: vi.fn(),
+      decrementVariantStock: vi.fn(),
+      incrementVariantStock: vi.fn(),
+      findAddressById: vi.fn(),
+      createOrder: vi.fn(),
+      findOrderWithItems: vi.fn(),
+      findOrdersByUserId: vi.fn(),
+      updateOrder: vi.fn(),
+      updateOrderPaymentSession: vi.fn(),
+      claimOrderForCancellation: vi.fn(),
+      rollbackFailedPayBridgeOrder: vi.fn(),
     };
     const registry = new PaymentStrategyRegistry(new CodPaymentStrategy());
-    service = new OrdersService(prisma as never, registry);
+    service = new OrdersService(ordersRepository as never, registry);
   });
 
   it('creates a COD order atomically, decrements stock, and clears cart', async () => {
-    prisma.cart.findUnique.mockResolvedValue({
+    ordersRepository.findCartWithItems.mockResolvedValue({
       id: 1,
       items: [
         {
@@ -63,8 +63,8 @@ describe('OrdersService', () => {
         },
       ],
     });
-    prisma.productVariant.updateMany.mockResolvedValue({ count: 1 });
-    prisma.order.create.mockResolvedValue({
+    ordersRepository.decrementVariantStock.mockResolvedValue({ count: 1 });
+    ordersRepository.createOrder.mockResolvedValue({
       id: 100,
       orderNumber: 'XC-TEST',
       paymentMethod: PaymentMethod.COD,
@@ -86,15 +86,12 @@ describe('OrdersService', () => {
 
     expect(order.paymentMethod).toBe(PaymentMethod.COD);
     expect(order.paymentStatus).toBe(PaymentStatus.PENDING);
-    expect(prisma.productVariant.updateMany).toHaveBeenCalledWith({
-      where: { id: 10, stock: { gte: 2 } },
-      data: { stock: { decrement: 2 } },
-    });
-    expect(prisma.cartItem.deleteMany).toHaveBeenCalledWith({ where: { cartId: 1 } });
+    expect(ordersRepository.decrementVariantStock).toHaveBeenCalledWith(expect.anything(), 10, 2);
+    expect(ordersRepository.clearCartItems).toHaveBeenCalledWith(expect.anything(), 1);
   });
 
   it('rejects checkout when stock is insufficient', async () => {
-    prisma.cart.findUnique.mockResolvedValue({
+    ordersRepository.findCartWithItems.mockResolvedValue({
       id: 1,
       items: [
         {
@@ -111,7 +108,7 @@ describe('OrdersService', () => {
         },
       ],
     });
-    prisma.productVariant.updateMany.mockResolvedValue({ count: 0 });
+    ordersRepository.decrementVariantStock.mockResolvedValue({ count: 0 });
 
     await expect(
       service.checkout(1, {
@@ -128,7 +125,7 @@ describe('OrdersService', () => {
   });
 
   it('restores stock when cancelling a PENDING order', async () => {
-    prisma.order.findUnique
+    ordersRepository.findOrderWithItems
       .mockResolvedValueOnce({
         id: 100,
         userId: 1,
@@ -141,25 +138,23 @@ describe('OrdersService', () => {
         orderStatus: OrderStatus.CANCELLED,
         paymentStatus: PaymentStatus.FAILED,
       });
-    prisma.order.updateMany.mockResolvedValue({ count: 1 });
+    ordersRepository.claimOrderForCancellation.mockResolvedValue({ count: 1 });
 
     const cancelled = await service.cancelOrder(1, 100);
-    expect(prisma.order.updateMany).toHaveBeenCalledWith({
-      where: { id: 100, userId: 1, orderStatus: OrderStatus.PENDING },
-      data: {
-        orderStatus: OrderStatus.CANCELLED,
-        paymentStatus: PaymentStatus.FAILED,
-      },
-    });
-    expect(prisma.productVariant.update).toHaveBeenCalledWith({
-      where: { id: 10 },
-      data: { stock: { increment: 2 } },
-    });
+    expect(ordersRepository.claimOrderForCancellation).toHaveBeenCalledWith(
+      expect.anything(),
+      100,
+      1,
+      OrderStatus.CANCELLED,
+      OrderStatus.PENDING,
+      PaymentStatus.FAILED,
+    );
+    expect(ordersRepository.incrementVariantStock).toHaveBeenCalledWith(expect.anything(), 10, 2);
     expect(cancelled?.orderStatus).toBe(OrderStatus.CANCELLED);
   });
 
   it('creates a guest COD order with userId null when shipping address is provided', async () => {
-    prisma.productVariant.findMany.mockResolvedValue([
+    ordersRepository.findVariantsWithProduct.mockResolvedValue([
       {
         id: 10,
         sku: 'EL-HD-BLK',
@@ -169,8 +164,8 @@ describe('OrdersService', () => {
         product: { id: 1, name: 'Headphones', isActive: true },
       },
     ]);
-    prisma.productVariant.updateMany.mockResolvedValue({ count: 1 });
-    prisma.order.create.mockResolvedValue({
+    ordersRepository.decrementVariantStock.mockResolvedValue({ count: 1 });
+    ordersRepository.createOrder.mockResolvedValue({
       id: 101,
       userId: null,
       orderNumber: 'XC-GUEST',
@@ -192,14 +187,13 @@ describe('OrdersService', () => {
     });
 
     expect(order.userId).toBeNull();
-    expect(prisma.order.create).toHaveBeenCalledWith(
+    expect(ordersRepository.createOrder).toHaveBeenCalledWith(
+      expect.anything(),
       expect.objectContaining({
-        data: expect.objectContaining({
-          userId: null,
-          subtotal: '50.00',
-          shippingFee: '5.00',
-          total: '55.00',
-        }),
+        userId: null,
+        subtotal: '50.00',
+        shippingFee: '5.00',
+        total: '55.00',
       }),
     );
   });
@@ -252,12 +246,12 @@ describe('OrdersService', () => {
       payBridgeStrategy as never,
     );
     const pbService = new OrdersService(
-      prisma as never,
+      ordersRepository as never,
       registry,
       payBridgeStrategy as never,
     );
 
-    prisma.productVariant.findMany.mockResolvedValue([
+    ordersRepository.findVariantsWithProduct.mockResolvedValue([
       {
         id: 10,
         sku: 'EL-HD-BLK',
@@ -267,8 +261,8 @@ describe('OrdersService', () => {
         product: { id: 1, name: 'Headphones', isActive: true },
       },
     ]);
-    prisma.productVariant.updateMany.mockResolvedValue({ count: 1 });
-    prisma.order.create.mockResolvedValue({
+    ordersRepository.decrementVariantStock.mockResolvedValue({ count: 1 });
+    ordersRepository.createOrder.mockResolvedValue({
       id: 201,
       userId: null,
       orderNumber: 'XC-PB-1',
@@ -277,7 +271,10 @@ describe('OrdersService', () => {
       orderStatus: OrderStatus.PENDING,
       total: '55.00',
     });
-    prisma.order.update.mockResolvedValue({ id: 201, paymentSessionId: 'cs_test_123' });
+    ordersRepository.updateOrderPaymentSession.mockResolvedValue({
+      id: 201,
+      paymentSessionId: 'cs_test_123',
+    });
 
     const result = await pbService.guestCheckout({
       items: [{ variantId: 10, quantity: 1 }],
@@ -299,10 +296,7 @@ describe('OrdersService', () => {
         totalNpr: 55,
       }),
     );
-    expect(prisma.order.update).toHaveBeenCalledWith({
-      where: { id: 201 },
-      data: { paymentSessionId: 'cs_test_123' },
-    });
+    expect(ordersRepository.updateOrderPaymentSession).toHaveBeenCalledWith(201, 'cs_test_123');
     expect((result as { checkoutUrl?: string }).checkoutUrl).toBe(
       'https://checkout.paybridge.np/cs_test_123',
     );
@@ -324,12 +318,12 @@ describe('OrdersService', () => {
       payBridgeStrategy as never,
     );
     const pbService = new OrdersService(
-      prisma as never,
+      ordersRepository as never,
       registry,
       payBridgeStrategy as never,
     );
 
-    prisma.order.findUnique.mockResolvedValue({
+    ordersRepository.findOrderWithItems.mockResolvedValue({
       id: 201,
       userId: 9,
       orderNumber: 'XC-PB-1',
@@ -340,7 +334,7 @@ describe('OrdersService', () => {
       total: '55.00',
       items: [],
     });
-    prisma.order.update.mockResolvedValue({
+    ordersRepository.updateOrder.mockResolvedValue({
       id: 201,
       userId: 9,
       orderNumber: 'XC-PB-1',
@@ -355,14 +349,10 @@ describe('OrdersService', () => {
 
     const verified = await pbService.verifyPayBridgePayment(201, 'cs_test_123');
     expect(payBridgeStrategy.retrieveSession).toHaveBeenCalledWith('cs_test_123');
-    expect(prisma.order.update).toHaveBeenCalledWith({
-      where: { id: 201 },
-      data: {
-        paymentStatus: PaymentStatus.PAID,
-        paymentSessionId: 'cs_test_123',
-        orderStatus: OrderStatus.CONFIRMED,
-      },
-      include: { items: true },
+    expect(ordersRepository.updateOrder).toHaveBeenCalledWith(201, {
+      paymentStatus: PaymentStatus.PAID,
+      paymentSessionId: 'cs_test_123',
+      orderStatus: OrderStatus.CONFIRMED,
     });
     expect(verified.paymentStatus).toBe(PaymentStatus.PAID);
     expect(verified.orderStatus).toBe(OrderStatus.CONFIRMED);
@@ -388,14 +378,14 @@ describe('OrdersService', () => {
       payBridgeStrategy as never,
     );
     const pbService = new OrdersService(
-      prisma as never,
+      ordersRepository as never,
       registry,
       payBridgeStrategy as never,
     );
 
     await expect(pbService.verifyPayBridgePayment(Number.NaN)).rejects.toThrow(BadRequestException);
 
-    prisma.order.findUnique.mockResolvedValue({
+    ordersRepository.findOrderWithItems.mockResolvedValue({
       id: 201,
       userId: null,
       orderNumber: 'XC-PB-1',
@@ -411,7 +401,7 @@ describe('OrdersService', () => {
       BadRequestException,
     );
 
-    prisma.order.findUnique.mockResolvedValue({
+    ordersRepository.findOrderWithItems.mockResolvedValue({
       id: 201,
       userId: null,
       orderNumber: 'XC-PB-1',
@@ -444,12 +434,12 @@ describe('OrdersService', () => {
       payBridgeStrategy as never,
     );
     const pbService = new OrdersService(
-      prisma as never,
+      ordersRepository as never,
       registry,
       payBridgeStrategy as never,
     );
 
-    prisma.productVariant.findMany.mockResolvedValue([
+    ordersRepository.findVariantsWithProduct.mockResolvedValue([
       {
         id: 10,
         sku: 'EL-HD-BLK',
@@ -459,8 +449,8 @@ describe('OrdersService', () => {
         product: { id: 1, name: 'Headphones', isActive: true },
       },
     ]);
-    prisma.productVariant.updateMany.mockResolvedValue({ count: 1 });
-    prisma.order.create.mockResolvedValue({
+    ordersRepository.decrementVariantStock.mockResolvedValue({ count: 1 });
+    ordersRepository.createOrder.mockResolvedValue({
       id: 202,
       userId: null,
       orderNumber: 'XC-PB-2',
@@ -486,11 +476,11 @@ describe('OrdersService', () => {
       }),
     ).rejects.toThrow('PayBridge down');
 
-    expect(prisma.productVariant.update).toHaveBeenCalledWith({
-      where: { id: 10 },
-      data: { stock: { increment: 1 } },
-    });
-    expect(prisma.order.delete).toHaveBeenCalledWith({ where: { id: 202 } });
+    expect(ordersRepository.rollbackFailedPayBridgeOrder).toHaveBeenCalledWith(
+      202,
+      [{ variantId: 10, quantity: 1 }],
+      undefined,
+    );
   });
 
   it('rejects non-string shipping address fields with BadRequestException', async () => {

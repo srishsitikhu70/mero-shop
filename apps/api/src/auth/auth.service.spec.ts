@@ -10,40 +10,42 @@ import { hashPassword, hashSessionToken } from './crypto.util.js';
 
 describe('AuthService', () => {
   let service: AuthService;
-  let prisma: {
-    user: {
-      findUnique: ReturnType<typeof vi.fn>;
-      create: ReturnType<typeof vi.fn>;
-      findMany: ReturnType<typeof vi.fn>;
-      update: ReturnType<typeof vi.fn>;
-    };
-    session: {
-      create: ReturnType<typeof vi.fn>;
-      deleteMany: ReturnType<typeof vi.fn>;
-    };
+  let authRepository: {
+    findUserByEmail: ReturnType<typeof vi.fn>;
+    findUserById: ReturnType<typeof vi.fn>;
+    createUser: ReturnType<typeof vi.fn>;
+    listUsers: ReturnType<typeof vi.fn>;
+    updateUser: ReturnType<typeof vi.fn>;
+    deleteUser: ReturnType<typeof vi.fn>;
+    countOtherActiveAdmins: ReturnType<typeof vi.fn>;
+    countUsersByRole: ReturnType<typeof vi.fn>;
+    createSession: ReturnType<typeof vi.fn>;
+    deleteSessionByTokenHash: ReturnType<typeof vi.fn>;
+    deleteSessionsByUserId: ReturnType<typeof vi.fn>;
   };
 
   const now = new Date('2026-12-14T00:00:00.000Z');
 
   beforeEach(() => {
-    prisma = {
-      user: {
-        findUnique: vi.fn(),
-        create: vi.fn(),
-        findMany: vi.fn(),
-        update: vi.fn(),
-      },
-      session: {
-        create: vi.fn().mockResolvedValue({ id: 1 }),
-        deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
-      },
+    authRepository = {
+      findUserByEmail: vi.fn(),
+      findUserById: vi.fn(),
+      createUser: vi.fn(),
+      listUsers: vi.fn(),
+      updateUser: vi.fn(),
+      deleteUser: vi.fn(),
+      countOtherActiveAdmins: vi.fn(),
+      countUsersByRole: vi.fn(),
+      createSession: vi.fn().mockResolvedValue({ id: 1 }),
+      deleteSessionByTokenHash: vi.fn().mockResolvedValue({ count: 1 }),
+      deleteSessionsByUserId: vi.fn().mockResolvedValue({ count: 1 }),
     };
-    service = new AuthService(prisma as never);
+    service = new AuthService(authRepository as never);
   });
 
   it('registers a customer with CUSTOMER role and creates a DB session', async () => {
-    prisma.user.findUnique.mockResolvedValue(null);
-    prisma.user.create.mockResolvedValue({
+    authRepository.findUserByEmail.mockResolvedValue(null);
+    authRepository.createUser.mockResolvedValue({
       id: 1,
       email: 'alice@example.com',
       name: 'Alice',
@@ -60,28 +62,26 @@ describe('AuthService', () => {
       name: 'Alice',
     });
 
-    expect(prisma.user.create).toHaveBeenCalledWith(
+    expect(authRepository.createUser).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({
-          email: 'alice@example.com',
-          role: Role.CUSTOMER,
-        }),
+        email: 'alice@example.com',
+        role: Role.CUSTOMER,
       }),
     );
     expect(result.user.role).toBe(Role.CUSTOMER);
     expect(result.accessToken).toMatch(/^[a-f0-9]{64}$/);
     expect('passwordHash' in result.user).toBe(false);
-    expect(prisma.session.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expect(authRepository.createSession).toHaveBeenCalledWith(
+      expect.objectContaining({
         userId: 1,
         tokenHash: hashSessionToken(result.accessToken),
         expiresAt: expect.any(Date),
       }),
-    });
+    );
   });
 
   it('rejects duplicate email registration', async () => {
-    prisma.user.findUnique.mockResolvedValue({ id: 1, email: 'alice@example.com' });
+    authRepository.findUserByEmail.mockResolvedValue({ id: 1, email: 'alice@example.com' });
 
     await expect(
       service.registerCustomer({
@@ -102,7 +102,7 @@ describe('AuthService', () => {
 
   it('logs in an active user across roles and persists session hash in DB', async () => {
     const passwordHash = await hashPassword('staffpass123');
-    prisma.user.findUnique.mockResolvedValue({
+    authRepository.findUserByEmail.mockResolvedValue({
       id: 2,
       email: 'staff@example.com',
       name: 'Staff Member',
@@ -120,31 +120,31 @@ describe('AuthService', () => {
 
     expect(result.user.role).toBe(Role.STAFF);
     expect(result.accessToken).toMatch(/^[a-f0-9]{64}$/);
-    expect(prisma.session.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expect(authRepository.createSession).toHaveBeenCalledWith(
+      expect.objectContaining({
         userId: 2,
         tokenHash: hashSessionToken(result.accessToken),
         expiresAt: expect.any(Date),
       }),
-    });
+    );
   });
 
   it('revokes the DB session on logout', async () => {
     await service.logout('abc123token');
-    expect(prisma.session.deleteMany).toHaveBeenCalledWith({
-      where: { tokenHash: hashSessionToken('abc123token') },
-    });
+    expect(authRepository.deleteSessionByTokenHash).toHaveBeenCalledWith(
+      hashSessionToken('abc123token'),
+    );
   });
 
   it('revokes all user sessions when deactivating a user', async () => {
-    prisma.user.findUnique.mockResolvedValue({
+    authRepository.findUserById.mockResolvedValue({
       id: 5,
       email: 'cust@example.com',
       name: 'Customer',
       role: Role.CUSTOMER,
       isActive: true,
     });
-    prisma.user.update.mockResolvedValue({
+    authRepository.updateUser.mockResolvedValue({
       id: 5,
       email: 'cust@example.com',
       name: 'Customer',
@@ -155,14 +155,12 @@ describe('AuthService', () => {
     });
 
     await service.updateUserStatus(5, false, 1);
-    expect(prisma.session.deleteMany).toHaveBeenCalledWith({
-      where: { userId: 5 },
-    });
+    expect(authRepository.deleteSessionsByUserId).toHaveBeenCalledWith(5);
   });
 
   it('rejects login for deactivated users', async () => {
     const passwordHash = await hashPassword('staffpass123');
-    prisma.user.findUnique.mockResolvedValue({
+    authRepository.findUserByEmail.mockResolvedValue({
       id: 2,
       email: 'staff@example.com',
       name: 'Staff Member',
@@ -182,8 +180,8 @@ describe('AuthService', () => {
   });
 
   it('allows admin to create STAFF accounts', async () => {
-    prisma.user.findUnique.mockResolvedValue(null);
-    prisma.user.create.mockResolvedValue({
+    authRepository.findUserByEmail.mockResolvedValue(null);
+    authRepository.createUser.mockResolvedValue({
       id: 4,
       email: 'newstaff@example.com',
       name: 'New Staff',

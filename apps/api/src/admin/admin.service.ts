@@ -6,8 +6,8 @@ import {
   Optional,
 } from '@nestjs/common';
 import { OrderStatus, PaymentStatus } from '../generated/prisma/enums.js';
-import { PrismaService } from '../prisma/prisma.service.js';
 import { SearchService } from '../search/search.service.js';
+import { AdminRepository } from './admin.repository.js';
 
 export interface CreateAdminProductDto {
   name: string;
@@ -75,7 +75,7 @@ const VALID_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 @Injectable()
 export class AdminService {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly adminRepository: AdminRepository,
     @Optional() private readonly searchService?: SearchService,
   ) {}
 
@@ -87,40 +87,8 @@ export class AdminService {
     const sevenDaysAgo = new Date(todayUtc);
     sevenDaysAgo.setUTCDate(todayUtc.getUTCDate() - 6);
 
-    const [paidAgg, pendingCodAgg, totalOrders, lowStockVariants, allOrders] = await Promise.all([
-      this.prisma.order.aggregate({
-        where: {
-          paymentStatus: PaymentStatus.PAID,
-          orderStatus: { not: OrderStatus.CANCELLED },
-        },
-        _sum: { total: true },
-      }),
-      this.prisma.order.aggregate({
-        where: {
-          paymentStatus: PaymentStatus.PENDING,
-          orderStatus: { not: OrderStatus.CANCELLED },
-        },
-        _sum: { total: true },
-      }),
-      this.prisma.order.count(),
-      this.prisma.productVariant.findMany({
-        where: { stock: { lte: 5 }, product: { isActive: true } },
-        orderBy: { stock: 'asc' },
-        include: {
-          product: {
-            select: { id: true, name: true, slug: true },
-          },
-        },
-      }),
-      this.prisma.order.findMany({
-        select: {
-          orderStatus: true,
-          paymentStatus: true,
-          total: true,
-          createdAt: true,
-        },
-      }),
-    ]);
+    const [paidAgg, pendingCodAgg, totalOrders, lowStockVariants, allOrders] =
+      await this.adminRepository.getDashboardData();
 
     const statusCounts = new Map<OrderStatus, number>();
     for (const status of Object.values(OrderStatus)) {
@@ -174,13 +142,7 @@ export class AdminService {
   }
 
   listProducts() {
-    return this.prisma.product.findMany({
-      orderBy: { createdAt: 'desc' },
-      include: {
-        category: true,
-        variants: { orderBy: { id: 'asc' } },
-      },
-    });
+    return this.adminRepository.listProducts();
   }
 
   private parsePrice(raw: unknown, field = 'Price'): string {
@@ -253,7 +215,9 @@ export class AdminService {
     }));
 
     const images = Array.isArray(dto.images)
-      ? dto.images.filter((url): url is string => typeof url === 'string' && url.trim().length > 0).map((url) => url.trim())
+      ? dto.images
+          .filter((url): url is string => typeof url === 'string' && url.trim().length > 0)
+          .map((url) => url.trim())
       : [];
 
     const slug = this.makeSlug(
@@ -262,24 +226,18 @@ export class AdminService {
     );
 
     try {
-      const created = await this.prisma.product.create({
-        data: {
-          name,
-          slug,
-          description,
-          basePrice,
-          categoryId,
-          images,
-          isActive: true,
-          isFeatured: Boolean(dto.isFeatured),
-          isFlashSale: Boolean(dto.isFlashSale),
-          variants: {
-            create: variantsData,
-          },
-        },
-        include: {
-          category: true,
-          variants: true,
+      const created = await this.adminRepository.createProduct({
+        name,
+        slug,
+        description,
+        basePrice,
+        categoryId,
+        images,
+        isActive: true,
+        isFeatured: Boolean(dto.isFeatured),
+        isFlashSale: Boolean(dto.isFlashSale),
+        variants: {
+          create: variantsData,
         },
       });
 
@@ -291,7 +249,7 @@ export class AdminService {
   }
 
   async updateProduct(id: number, dto: UpdateAdminProductDto) {
-    const existing = await this.prisma.product.findUnique({ where: { id } });
+    const existing = await this.adminRepository.findProductById(id);
     if (!existing) {
       throw new NotFoundException('Product not found');
     }
@@ -331,22 +289,15 @@ export class AdminService {
         : undefined;
 
     try {
-      const updated = await this.prisma.product.update({
-        where: { id },
-        data: {
-          name,
-          description,
-          basePrice,
-          categoryId,
-          isActive: dto?.isActive,
-          isFeatured: dto?.isFeatured,
-          isFlashSale: dto?.isFlashSale,
-          images,
-        },
-        include: {
-          category: true,
-          variants: true,
-        },
+      const updated = await this.adminRepository.updateProduct(id, {
+        name,
+        description,
+        basePrice,
+        categoryId,
+        isActive: dto?.isActive,
+        isFeatured: dto?.isFeatured,
+        isFlashSale: dto?.isFlashSale,
+        images,
       });
 
       await this.searchService?.indexProduct(updated);
@@ -357,13 +308,13 @@ export class AdminService {
   }
 
   async deleteProduct(id: number) {
-    const existing = await this.prisma.product.findUnique({ where: { id } });
+    const existing = await this.adminRepository.findProductById(id);
     if (!existing) {
       throw new NotFoundException('Product not found');
     }
 
     try {
-      await this.prisma.product.delete({ where: { id } });
+      await this.adminRepository.deleteProduct(id);
     } catch (err) {
       const code = (err as { code?: unknown })?.code;
       if (code === 'P2003') {
@@ -380,19 +331,16 @@ export class AdminService {
   async updateVariantStock(variantId: number, stock: number) {
     const parsedStock = this.parseStock(stock);
 
-    const existing = await this.prisma.productVariant.findUnique({ where: { id: variantId } });
+    const existing = await this.adminRepository.findVariantById(variantId);
     if (!existing) {
       throw new NotFoundException('Variant not found');
     }
 
-    return this.prisma.productVariant.update({
-      where: { id: variantId },
-      data: { stock: parsedStock },
-    });
+    return this.adminRepository.updateVariantStock(variantId, parsedStock);
   }
 
   async createVariant(productId: number, dto: CreateAdminVariantDto) {
-    const product = await this.prisma.product.findUnique({ where: { id: productId } });
+    const product = await this.adminRepository.findProductById(productId);
     if (!product) {
       throw new NotFoundException('Product not found');
     }
@@ -402,20 +350,18 @@ export class AdminService {
     const stock = this.parseStock(dto?.stock);
 
     try {
-      return await this.prisma.productVariant.create({
-        data: {
-          productId,
-          sku,
-          name,
-          size: typeof dto?.size === 'string' ? dto.size.trim() || null : null,
-          color: typeof dto?.color === 'string' ? dto.color.trim() || null : null,
-          ImageUrl:
-            (typeof dto?.imageUrl === 'string' ? dto.imageUrl.trim() : '') ||
-            (typeof dto?.ImageUrl === 'string' ? dto.ImageUrl.trim() : '') ||
-            null,
-          price,
-          stock,
-        },
+      return await this.adminRepository.createVariant({
+        productId,
+        sku,
+        name,
+        size: typeof dto?.size === 'string' ? dto.size.trim() || null : null,
+        color: typeof dto?.color === 'string' ? dto.color.trim() || null : null,
+        ImageUrl:
+          (typeof dto?.imageUrl === 'string' ? dto.imageUrl.trim() : '') ||
+          (typeof dto?.ImageUrl === 'string' ? dto.ImageUrl.trim() : '') ||
+          null,
+        price,
+        stock,
       });
     } catch (err) {
       this.rethrowPrismaError(err);
@@ -427,16 +373,11 @@ export class AdminService {
     const slug = this.makeSlug(name, 'category');
 
     try {
-      return await this.prisma.category.create({
-        data: {
-          name,
-          slug,
-          description: typeof dto?.description === 'string' ? dto.description.trim() || null : null,
-          imageUrl: typeof dto?.imageUrl === 'string' ? dto.imageUrl.trim() || null : null,
-        },
-        include: {
-          _count: { select: { products: true } },
-        },
+      return await this.adminRepository.createCategory({
+        name,
+        slug,
+        description: typeof dto?.description === 'string' ? dto.description.trim() || null : null,
+        imageUrl: typeof dto?.imageUrl === 'string' ? dto.imageUrl.trim() || null : null,
       });
     } catch (err) {
       this.rethrowPrismaError(err);
@@ -444,7 +385,7 @@ export class AdminService {
   }
 
   async updateCategory(id: number, dto: UpdateAdminCategoryDto) {
-    const existing = await this.prisma.category.findUnique({ where: { id } });
+    const existing = await this.adminRepository.findCategoryById(id);
     if (!existing) {
       throw new NotFoundException('Category not found');
     }
@@ -464,16 +405,10 @@ export class AdminService {
         : undefined;
 
     try {
-      return await this.prisma.category.update({
-        where: { id },
-        data: {
-          name,
-          description,
-          imageUrl,
-        },
-        include: {
-          _count: { select: { products: true } },
-        },
+      return await this.adminRepository.updateCategory(id, {
+        name,
+        description,
+        imageUrl,
       });
     } catch (err) {
       this.rethrowPrismaError(err);
@@ -481,10 +416,7 @@ export class AdminService {
   }
 
   async deleteCategory(id: number) {
-    const existing = await this.prisma.category.findUnique({
-      where: { id },
-      include: { _count: { select: { products: true } } },
-    });
+    const existing = await this.adminRepository.findCategoryWithProductCount(id);
     if (!existing) {
       throw new NotFoundException('Category not found');
     }
@@ -492,18 +424,12 @@ export class AdminService {
       throw new BadRequestException('Cannot delete a category that has products');
     }
 
-    await this.prisma.category.delete({ where: { id } });
+    await this.adminRepository.deleteCategory(id);
     return { deleted: true };
   }
 
   listOrders() {
-    return this.prisma.order.findMany({
-      orderBy: { createdAt: 'desc' },
-      include: {
-        user: { select: { id: true, email: true, name: true } },
-        items: true,
-      },
-    });
+    return this.adminRepository.listOrders();
   }
 
   async updateOrderStatus(orderId: number, nextStatus: OrderStatus) {
@@ -511,11 +437,8 @@ export class AdminService {
       throw new BadRequestException('Invalid order status');
     }
 
-    return this.prisma.$transaction(async (tx) => {
-      const order = await tx.order.findUnique({
-        where: { id: orderId },
-        include: { items: true },
-      });
+    return this.adminRepository.runTransaction(async (tx) => {
+      const order = await this.adminRepository.findOrderWithItems(orderId, tx);
       if (!order) {
         throw new NotFoundException('Order not found');
       }
@@ -527,35 +450,26 @@ export class AdminService {
         );
       }
 
-      const claimed = await tx.order.updateMany({
-        where: { id: orderId, orderStatus: order.orderStatus },
-        data: {
-          orderStatus: nextStatus,
-          ...(nextStatus === OrderStatus.CANCELLED && order.paymentStatus !== PaymentStatus.PAID
-            ? { paymentStatus: PaymentStatus.FAILED }
-            : {}),
-        },
-      });
+      const markPaymentFailed =
+        nextStatus === OrderStatus.CANCELLED && order.paymentStatus !== PaymentStatus.PAID;
+      const claimed = await this.adminRepository.claimOrderStatus(
+        tx,
+        orderId,
+        order.orderStatus,
+        nextStatus,
+        markPaymentFailed,
+      );
       if (claimed.count === 0) {
         throw new BadRequestException('Order status changed concurrently; please retry');
       }
 
       if (nextStatus === OrderStatus.CANCELLED) {
         for (const item of order.items ?? []) {
-          await tx.productVariant.update({
-            where: { id: item.variantId },
-            data: { stock: { increment: item.quantity } },
-          });
+          await this.adminRepository.incrementVariantStock(tx, item.variantId, item.quantity);
         }
       }
 
-      return tx.order.findUnique({
-        where: { id: orderId },
-        include: {
-          user: { select: { id: true, email: true, name: true } },
-          items: true,
-        },
-      });
+      return this.adminRepository.findOrderWithUserAndItems(orderId, tx);
     });
   }
 
@@ -564,27 +478,17 @@ export class AdminService {
       throw new BadRequestException('Invalid payment status');
     }
 
-    const order = await this.prisma.order.findUnique({ where: { id: orderId } });
+    const order = await this.adminRepository.findOrderById(orderId);
     if (!order) {
       throw new NotFoundException('Order not found');
     }
 
-    return this.prisma.order.update({
-      where: { id: orderId },
-      data: { paymentStatus },
-      include: {
-        user: { select: { id: true, email: true, name: true } },
-        items: true,
-      },
-    });
+    return this.adminRepository.updateOrderPaymentStatus(orderId, paymentStatus);
   }
 
   async deleteOrder(orderId: number) {
-    return this.prisma.$transaction(async (tx) => {
-      const order = await tx.order.findUnique({
-        where: { id: orderId },
-        include: { items: true },
-      });
+    return this.adminRepository.runTransaction(async (tx) => {
+      const order = await this.adminRepository.findOrderWithItems(orderId, tx);
       if (!order) {
         throw new NotFoundException('Order not found');
       }
@@ -604,14 +508,11 @@ export class AdminService {
         order.orderStatus === OrderStatus.CONFIRMED
       ) {
         for (const item of order.items ?? []) {
-          await tx.productVariant.update({
-            where: { id: item.variantId },
-            data: { stock: { increment: item.quantity } },
-          });
+          await this.adminRepository.incrementVariantStock(tx, item.variantId, item.quantity);
         }
       }
 
-      await tx.order.delete({ where: { id: orderId } });
+      await this.adminRepository.deleteOrder(orderId, tx);
       return { deleted: true };
     });
   }

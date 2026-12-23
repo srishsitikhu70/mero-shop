@@ -5,76 +5,81 @@ import { AdminService } from './admin.service.js';
 
 describe('AdminService', () => {
   let service: AdminService;
-  let prisma: {
-    order: {
-      aggregate: ReturnType<typeof vi.fn>;
-      count: ReturnType<typeof vi.fn>;
-      findMany: ReturnType<typeof vi.fn>;
-      findUnique: ReturnType<typeof vi.fn>;
-      update: ReturnType<typeof vi.fn>;
-      updateMany: ReturnType<typeof vi.fn>;
-      delete: ReturnType<typeof vi.fn>;
-    };
-    $transaction: ReturnType<typeof vi.fn>;
-    productVariant: {
-      findMany: ReturnType<typeof vi.fn>;
-      findUnique: ReturnType<typeof vi.fn>;
-      update: ReturnType<typeof vi.fn>;
-    };
-    product: {
-      findMany: ReturnType<typeof vi.fn>;
-      create: ReturnType<typeof vi.fn>;
-      findUnique: ReturnType<typeof vi.fn>;
-      update: ReturnType<typeof vi.fn>;
-    };
+  let adminRepository: {
+    runTransaction: ReturnType<typeof vi.fn>;
+    getDashboardData: ReturnType<typeof vi.fn>;
+    listProducts: ReturnType<typeof vi.fn>;
+    findProductById: ReturnType<typeof vi.fn>;
+    createProduct: ReturnType<typeof vi.fn>;
+    updateProduct: ReturnType<typeof vi.fn>;
+    deleteProduct: ReturnType<typeof vi.fn>;
+    findVariantById: ReturnType<typeof vi.fn>;
+    updateVariantStock: ReturnType<typeof vi.fn>;
+    createVariant: ReturnType<typeof vi.fn>;
+    findCategoryById: ReturnType<typeof vi.fn>;
+    findCategoryWithProductCount: ReturnType<typeof vi.fn>;
+    createCategory: ReturnType<typeof vi.fn>;
+    updateCategory: ReturnType<typeof vi.fn>;
+    deleteCategory: ReturnType<typeof vi.fn>;
+    listOrders: ReturnType<typeof vi.fn>;
+    findOrderById: ReturnType<typeof vi.fn>;
+    findOrderWithItems: ReturnType<typeof vi.fn>;
+    findOrderWithUserAndItems: ReturnType<typeof vi.fn>;
+    claimOrderStatus: ReturnType<typeof vi.fn>;
+    incrementVariantStock: ReturnType<typeof vi.fn>;
+    updateOrderPaymentStatus: ReturnType<typeof vi.fn>;
+    deleteOrder: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(() => {
-    prisma = {
-      order: {
-        aggregate: vi.fn(),
-        count: vi.fn(),
-        findMany: vi.fn(),
-        findUnique: vi.fn(),
-        update: vi.fn(),
-        updateMany: vi.fn(),
-        delete: vi.fn(),
-      },
-      $transaction: vi.fn((cb: (tx: typeof prisma) => unknown) => cb(prisma)),
-      productVariant: {
-        findMany: vi.fn(),
-        findUnique: vi.fn(),
-        update: vi.fn(),
-      },
-      product: {
-        findMany: vi.fn(),
-        create: vi.fn(),
-        findUnique: vi.fn(),
-        update: vi.fn(),
-      },
+    adminRepository = {
+      runTransaction: vi.fn((cb: (tx: unknown) => unknown) => cb({})),
+      getDashboardData: vi.fn(),
+      listProducts: vi.fn(),
+      findProductById: vi.fn(),
+      createProduct: vi.fn(),
+      updateProduct: vi.fn(),
+      deleteProduct: vi.fn(),
+      findVariantById: vi.fn(),
+      updateVariantStock: vi.fn(),
+      createVariant: vi.fn(),
+      findCategoryById: vi.fn(),
+      findCategoryWithProductCount: vi.fn(),
+      createCategory: vi.fn(),
+      updateCategory: vi.fn(),
+      deleteCategory: vi.fn(),
+      listOrders: vi.fn(),
+      findOrderById: vi.fn(),
+      findOrderWithItems: vi.fn(),
+      findOrderWithUserAndItems: vi.fn(),
+      claimOrderStatus: vi.fn(),
+      incrementVariantStock: vi.fn(),
+      updateOrderPaymentStatus: vi.fn(),
+      deleteOrder: vi.fn(),
     };
-    service = new AdminService(prisma as never);
+    service = new AdminService(adminRepository as never);
   });
 
   it('computes collected revenue, pending COD revenue, and low stock count', async () => {
-    prisma.order.aggregate
-      .mockResolvedValueOnce({ _sum: { total: '250.00' } })
-      .mockResolvedValueOnce({ _sum: { total: '149.00' } });
-    prisma.order.count.mockResolvedValue(4);
-    prisma.productVariant.findMany.mockResolvedValue([{ id: 1, stock: 2 }]);
-    prisma.order.findMany.mockResolvedValue([
-      {
-        orderStatus: OrderStatus.DELIVERED,
-        paymentStatus: PaymentStatus.PAID,
-        total: '250.00',
-        createdAt: new Date(),
-      },
-      {
-        orderStatus: OrderStatus.PENDING,
-        paymentStatus: PaymentStatus.PENDING,
-        total: '149.00',
-        createdAt: new Date(),
-      },
+    adminRepository.getDashboardData.mockResolvedValue([
+      { _sum: { total: '250.00' } },
+      { _sum: { total: '149.00' } },
+      4,
+      [{ id: 1, stock: 2 }],
+      [
+        {
+          orderStatus: OrderStatus.DELIVERED,
+          paymentStatus: PaymentStatus.PAID,
+          total: '250.00',
+          createdAt: new Date(),
+        },
+        {
+          orderStatus: OrderStatus.PENDING,
+          paymentStatus: PaymentStatus.PENDING,
+          total: '149.00',
+          createdAt: new Date(),
+        },
+      ],
     ]);
 
     const stats = await service.getStats();
@@ -87,7 +92,7 @@ describe('AdminService', () => {
   });
 
   it('rejects invalid order status transitions', async () => {
-    prisma.order.findUnique.mockResolvedValue({
+    adminRepository.findOrderWithItems.mockResolvedValue({
       id: 1,
       orderStatus: OrderStatus.PENDING,
     });
@@ -98,8 +103,8 @@ describe('AdminService', () => {
   });
 
   it('marks COD order payment as PAID', async () => {
-    prisma.order.findUnique.mockResolvedValue({ id: 1 });
-    prisma.order.update.mockResolvedValue({
+    adminRepository.findOrderById.mockResolvedValue({ id: 1 });
+    adminRepository.updateOrderPaymentStatus.mockResolvedValue({
       id: 1,
       paymentStatus: PaymentStatus.PAID,
     });
@@ -109,30 +114,26 @@ describe('AdminService', () => {
   });
 
   it('restores stock when admin cancels a PENDING or CONFIRMED order', async () => {
-    prisma.order.findUnique
-      .mockResolvedValueOnce({
-        id: 5,
-        orderStatus: OrderStatus.CONFIRMED,
-        paymentStatus: PaymentStatus.PENDING,
-        items: [{ variantId: 7, quantity: 3 }],
-      })
-      .mockResolvedValueOnce({
-        id: 5,
-        orderStatus: OrderStatus.CANCELLED,
-        paymentStatus: PaymentStatus.FAILED,
-      });
-    prisma.order.updateMany.mockResolvedValue({ count: 1 });
+    adminRepository.findOrderWithItems.mockResolvedValue({
+      id: 5,
+      orderStatus: OrderStatus.CONFIRMED,
+      paymentStatus: PaymentStatus.PENDING,
+      items: [{ variantId: 7, quantity: 3 }],
+    });
+    adminRepository.findOrderWithUserAndItems.mockResolvedValue({
+      id: 5,
+      orderStatus: OrderStatus.CANCELLED,
+      paymentStatus: PaymentStatus.FAILED,
+    });
+    adminRepository.claimOrderStatus.mockResolvedValue({ count: 1 });
 
     const updated = await service.updateOrderStatus(5, OrderStatus.CANCELLED);
-    expect(prisma.productVariant.update).toHaveBeenCalledWith({
-      where: { id: 7 },
-      data: { stock: { increment: 3 } },
-    });
+    expect(adminRepository.incrementVariantStock).toHaveBeenCalledWith(expect.anything(), 7, 3);
     expect(updated?.orderStatus).toBe(OrderStatus.CANCELLED);
   });
 
   it('prevents deleting PAID orders and validates product prices/stock', async () => {
-    prisma.order.findUnique.mockResolvedValue({
+    adminRepository.findOrderWithItems.mockResolvedValue({
       id: 9,
       orderStatus: OrderStatus.CONFIRMED,
       paymentStatus: PaymentStatus.PAID,

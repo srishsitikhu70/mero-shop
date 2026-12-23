@@ -1,6 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Role } from '../generated/prisma/enums.js';
-import { PrismaService } from '../prisma/prisma.service.js';
 import {
   ADMIN_LOCKED_PERMISSIONS,
   DEFAULT_ROLE_PERMISSIONS,
@@ -9,6 +8,7 @@ import {
   ROLE_DESCRIPTIONS,
   type Permission,
 } from './rbac.constants.js';
+import { RbacRepository } from './rbac.repository.js';
 
 export interface RoleWithPermissions {
   name: Role;
@@ -20,23 +20,19 @@ export interface RoleWithPermissions {
 
 @Injectable()
 export class RbacService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly rbacRepository: RbacRepository) {}
 
   listPermissions() {
     return PERMISSION_DEFINITIONS;
   }
 
   async getPermissionsForRole(role: Role): Promise<Permission[]> {
-    const totalCount = await this.prisma.rolePermission.count();
+    const totalCount = await this.rbacRepository.countPermissions();
     if (totalCount === 0) {
       return [...(DEFAULT_ROLE_PERMISSIONS[role] ?? [])];
     }
 
-    const rows = await this.prisma.rolePermission.findMany({
-      where: { role },
-      select: { permission: true },
-      orderBy: { permission: 'asc' },
-    });
+    const rows = await this.rbacRepository.findPermissionsByRole(role);
 
     const validSet = new Set<string>(PERMISSIONS);
     return rows
@@ -61,13 +57,8 @@ export class RbacService {
     await this.ensureSeededDefaults();
 
     const [counts, rolePerms] = await Promise.all([
-      this.prisma.user.groupBy({
-        by: ['role'],
-        _count: { role: true },
-      }),
-      this.prisma.rolePermission.findMany({
-        orderBy: { permission: 'asc' },
-      }),
+      this.rbacRepository.countUsersByRole(),
+      this.rbacRepository.findAllRolePermissions(),
     ]);
 
     const countMap = new Map(counts.map((c) => [c.role, c._count.role]));
@@ -123,21 +114,9 @@ export class RbacService {
     }
 
     await this.ensureSeededDefaults();
+    await this.rbacRepository.replaceRolePermissions(role, uniquePermissions);
 
-    await this.prisma.$transaction(async (tx) => {
-      await tx.rolePermission.deleteMany({ where: { role } });
-      if (uniquePermissions.length > 0) {
-        await tx.rolePermission.createMany({
-          data: uniquePermissions.map((permission) => ({
-            role,
-            permission,
-          })),
-          skipDuplicates: true,
-        });
-      }
-    });
-
-    const userCount = await this.prisma.user.count({ where: { role } });
+    const userCount = await this.rbacRepository.countUsersForRole(role);
     return {
       name: role,
       label: role.charAt(0) + role.slice(1).toLowerCase(),
@@ -148,7 +127,7 @@ export class RbacService {
   }
 
   async ensureSeededDefaults(): Promise<void> {
-    const totalCount = await this.prisma.rolePermission.count();
+    const totalCount = await this.rbacRepository.countPermissions();
     if (totalCount > 0) {
       return;
     }
@@ -161,10 +140,7 @@ export class RbacService {
     }
 
     if (data.length > 0) {
-      await this.prisma.rolePermission.createMany({
-        data,
-        skipDuplicates: true,
-      });
+      await this.rbacRepository.createManyPermissions(data);
     }
   }
 }

@@ -4,16 +4,14 @@ import { ReviewsService } from './reviews.service.js';
 
 describe('ReviewsService', () => {
   it('computes averageRating and totalReviews for a product', async () => {
-    const prisma = {
-      product: { findFirst: vi.fn().mockResolvedValue({ id: 1 }) },
-      review: {
-        findMany: vi.fn().mockResolvedValue([
-          { id: 1, rating: 5, comment: 'Great!', author: 'Alice' },
-          { id: 2, rating: 4, comment: 'Good', author: 'Bob' },
-        ]),
-      },
+    const reviewsRepository = {
+      findActiveProductIdBySlug: vi.fn().mockResolvedValue({ id: 1 }),
+      findReviewsByProductId: vi.fn().mockResolvedValue([
+        { id: 1, rating: 5, comment: 'Great!', author: 'Alice' },
+        { id: 2, rating: 4, comment: 'Good', author: 'Bob' },
+      ]),
     };
-    const service = new ReviewsService(prisma as never);
+    const service = new ReviewsService(reviewsRepository as never);
     const res = await service.listByProductSlug('tumbler');
 
     expect(res.totalReviews).toBe(2);
@@ -21,11 +19,11 @@ describe('ReviewsService', () => {
   });
 
   it('validates rating range and required comment/author', async () => {
-    const prisma = {
-      product: { findFirst: vi.fn().mockResolvedValue({ id: 1 }) },
-      review: { create: vi.fn() },
+    const reviewsRepository = {
+      findActiveProductIdBySlug: vi.fn().mockResolvedValue({ id: 1 }),
+      createReview: vi.fn(),
     };
-    const service = new ReviewsService(prisma as never);
+    const service = new ReviewsService(reviewsRepository as never);
 
     await expect(
       service.createForProductSlug('tumbler', { author: 'Guest', rating: 6, comment: 'Nice' }),
@@ -41,10 +39,10 @@ describe('ReviewsService', () => {
   });
 
   it('throws NotFoundException when product does not exist', async () => {
-    const prisma = {
-      product: { findFirst: vi.fn().mockResolvedValue(null) },
+    const reviewsRepository = {
+      findActiveProductIdBySlug: vi.fn().mockResolvedValue(null),
     };
-    const service = new ReviewsService(prisma as never);
+    const service = new ReviewsService(reviewsRepository as never);
     await expect(service.listByProductSlug('missing')).rejects.toBeInstanceOf(NotFoundException);
   });
 });

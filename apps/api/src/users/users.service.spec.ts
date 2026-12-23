@@ -4,40 +4,31 @@ import { UsersService } from './users.service.js';
 
 describe('UsersService', () => {
   let service: UsersService;
-  let prisma: {
-    user: { findUnique: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
-    address: {
-      findMany: ReturnType<typeof vi.fn>;
-      findUnique: ReturnType<typeof vi.fn>;
-      count: ReturnType<typeof vi.fn>;
-      updateMany: ReturnType<typeof vi.fn>;
-      create: ReturnType<typeof vi.fn>;
-      update: ReturnType<typeof vi.fn>;
-      delete: ReturnType<typeof vi.fn>;
-    };
-    $transaction: ReturnType<typeof vi.fn>;
+  let usersRepository: {
+    findUserWithAddresses: ReturnType<typeof vi.fn>;
+    updateUserProfile: ReturnType<typeof vi.fn>;
+    findAddressesByUserId: ReturnType<typeof vi.fn>;
+    findAddressById: ReturnType<typeof vi.fn>;
+    createAddressWithDefault: ReturnType<typeof vi.fn>;
+    updateAddressWithDefault: ReturnType<typeof vi.fn>;
+    deleteAddressAndPromoteDefault: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(() => {
-    prisma = {
-      user: { findUnique: vi.fn(), update: vi.fn() },
-      address: {
-        findMany: vi.fn(),
-        findUnique: vi.fn(),
-        count: vi.fn(),
-        updateMany: vi.fn(),
-        create: vi.fn(),
-        update: vi.fn(),
-        delete: vi.fn(),
-      },
-      $transaction: vi.fn((cb: (tx: typeof prisma) => unknown) => cb(prisma)),
+    usersRepository = {
+      findUserWithAddresses: vi.fn(),
+      updateUserProfile: vi.fn(),
+      findAddressesByUserId: vi.fn(),
+      findAddressById: vi.fn(),
+      createAddressWithDefault: vi.fn(),
+      updateAddressWithDefault: vi.fn(),
+      deleteAddressAndPromoteDefault: vi.fn(),
     };
-    service = new UsersService(prisma as never);
+    service = new UsersService(usersRepository as never);
   });
 
-  it('sets the first created address as default', async () => {
-    prisma.address.count.mockResolvedValue(0);
-    prisma.address.create.mockResolvedValue({ id: 1, isDefault: true });
+  it('delegates creating the first address to the repository', async () => {
+    usersRepository.createAddressWithDefault.mockResolvedValue({ id: 1, isDefault: true });
 
     await service.createAddress(10, {
       label: 'Home',
@@ -49,16 +40,18 @@ describe('UsersService', () => {
       postalCode: '44600',
     });
 
-    expect(prisma.address.updateMany).toHaveBeenCalled();
-    expect(prisma.address.create).toHaveBeenCalledWith(
+    expect(usersRepository.createAddressWithDefault).toHaveBeenCalledWith(
+      10,
       expect.objectContaining({
-        data: expect.objectContaining({ userId: 10, isDefault: true }),
+        label: 'Home',
+        city: 'Kathmandu',
+        country: 'Nepal',
       }),
     );
   });
 
   it('forbids updating an address owned by another user', async () => {
-    prisma.address.findUnique.mockResolvedValue({ id: 5, userId: 99 });
+    usersRepository.findAddressById.mockResolvedValue({ id: 5, userId: 99 });
 
     await expect(service.updateAddress(10, 5, { label: 'Work' })).rejects.toThrow(
       ForbiddenException,
@@ -66,7 +59,7 @@ describe('UsersService', () => {
   });
 
   it('throws NotFoundException when deleting a missing address', async () => {
-    prisma.address.findUnique.mockResolvedValue(null);
+    usersRepository.findAddressById.mockResolvedValue(null);
 
     await expect(service.deleteAddress(10, 999)).rejects.toThrow(NotFoundException);
   });

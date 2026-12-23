@@ -1,6 +1,6 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { SearchRepository } from './search.repository.js';
 
 export interface SearchableProduct {
   id: number;
@@ -33,7 +33,7 @@ export class SearchService implements OnModuleInit {
 
   constructor(
     private readonly configService: ConfigService,
-    private readonly prisma: PrismaService,
+    private readonly searchRepository: SearchRepository,
   ) {}
 
   private get baseUrl(): string | null {
@@ -163,9 +163,7 @@ export class SearchService implements OnModuleInit {
       return { indexed: 0 };
     }
     await this.ensureIndex();
-    const products = await this.prisma.product.findMany({
-      include: { category: true },
-    });
+    const products = await this.searchRepository.findAllProductsWithCategory();
 
     const activeIds = new Set(products.map((p) => String(p.id)));
 

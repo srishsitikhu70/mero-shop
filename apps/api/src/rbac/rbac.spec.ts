@@ -6,58 +6,33 @@ import { PermissionsGuard } from './guards/permissions.guard.js';
 import { ADMIN_LOCKED_PERMISSIONS, DEFAULT_ROLE_PERMISSIONS } from './rbac.constants.js';
 import { RbacService } from './rbac.service.js';
 
-function createMockPrisma() {
+function createMockRbacRepository() {
   let rows: Array<{ role: Role; permission: string }> = [];
 
   return {
-    rolePermission: {
-      count: vi.fn(async () => rows.length),
-      findMany: vi.fn(async ({ where }: { where?: { role?: Role } } = {}) => {
-        if (where?.role) {
-          return rows.filter((r) => r.role === where.role);
+    countPermissions: vi.fn(async () => rows.length),
+    findPermissionsByRole: vi.fn(async (role: Role) => rows.filter((r) => r.role === role)),
+    findAllRolePermissions: vi.fn(async () => rows),
+    countUsersByRole: vi.fn(async () => [
+      { role: Role.ADMIN, _count: { role: 1 } },
+      { role: Role.STAFF, _count: { role: 2 } },
+    ]),
+    countUsersForRole: vi.fn(async (role: Role) => (role === Role.ADMIN ? 1 : 2)),
+    createManyPermissions: vi.fn(async (data: Array<{ role: Role; permission: string }>) => {
+      for (const item of data) {
+        if (!rows.some((r) => r.role === item.role && r.permission === item.permission)) {
+          rows.push(item);
         }
-        return rows;
-      }),
-      deleteMany: vi.fn(async ({ where }: { where: { role: Role } }) => {
-        rows = rows.filter((r) => r.role !== where.role);
-      }),
-      createMany: vi.fn(
-        async ({ data }: { data: Array<{ role: Role; permission: string }> }) => {
-          for (const item of data) {
-            if (!rows.some((r) => r.role === item.role && r.permission === item.permission)) {
-              rows.push(item);
-            }
-          }
-        },
-      ),
-    },
-    user: {
-      groupBy: vi.fn(async () => [
-        { role: Role.ADMIN, _count: { role: 1 } },
-        { role: Role.STAFF, _count: { role: 2 } },
-      ]),
-      count: vi.fn(async ({ where }: { where: { role: Role } }) =>
-        where.role === Role.ADMIN ? 1 : 2,
-      ),
-    },
-    $transaction: vi.fn(async (cb: (tx: unknown) => Promise<unknown>) =>
-      cb({
-        rolePermission: {
-          deleteMany: vi.fn(async ({ where }: { where: { role: Role } }) => {
-            rows = rows.filter((r) => r.role !== where.role);
-          }),
-          createMany: vi.fn(
-            async ({ data }: { data: Array<{ role: Role; permission: string }> }) => {
-              for (const item of data) {
-                if (!rows.some((r) => r.role === item.role && r.permission === item.permission)) {
-                  rows.push(item);
-                }
-              }
-            },
-          ),
-        },
-      }),
-    ),
+      }
+    }),
+    replaceRolePermissions: vi.fn(async (role: Role, permissions: string[]) => {
+      rows = rows.filter((r) => r.role !== role);
+      for (const permission of permissions) {
+        if (!rows.some((r) => r.role === role && r.permission === permission)) {
+          rows.push({ role, permission });
+        }
+      }
+    }),
   };
 }
 
@@ -73,8 +48,7 @@ function makeContext(user?: { role: Role }): ExecutionContext {
 
 describe('RbacService & PermissionsGuard', () => {
   it('falls back to default role permissions when table is empty', async () => {
-    const prisma = createMockPrisma();
-    const service = new RbacService(prisma as never);
+    const service = new RbacService(createMockRbacRepository() as never);
 
     const staffPerms = await service.getPermissionsForRole(Role.STAFF);
     expect(staffPerms).toEqual(DEFAULT_ROLE_PERMISSIONS[Role.STAFF]);
@@ -84,8 +58,7 @@ describe('RbacService & PermissionsGuard', () => {
   });
 
   it('updates role permissions and keeps ADMIN locked permissions', async () => {
-    const prisma = createMockPrisma();
-    const service = new RbacService(prisma as never);
+    const service = new RbacService(createMockRbacRepository() as never);
 
     const updatedStaff = await service.updateRolePermissions(Role.STAFF, [
       'orders:read',
@@ -101,8 +74,7 @@ describe('RbacService & PermissionsGuard', () => {
   });
 
   it('rejects unknown permissions and invalid roles', async () => {
-    const prisma = createMockPrisma();
-    const service = new RbacService(prisma as never);
+    const service = new RbacService(createMockRbacRepository() as never);
 
     await expect(
       service.updateRolePermissions(Role.STAFF, ['nonexistent:perm']),
@@ -114,8 +86,7 @@ describe('RbacService & PermissionsGuard', () => {
   });
 
   it('PermissionsGuard allows when user has all required permissions and denies otherwise', async () => {
-    const prisma = createMockPrisma();
-    const service = new RbacService(prisma as never);
+    const service = new RbacService(createMockRbacRepository() as never);
     const reflector = new Reflector();
     const guard = new PermissionsGuard(reflector, service);
 

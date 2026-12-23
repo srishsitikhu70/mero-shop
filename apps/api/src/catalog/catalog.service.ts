@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client.js';
-import { PrismaService } from '../prisma/prisma.service.js';
 import { SearchService } from '../search/search.service.js';
+import { CatalogRepository } from './catalog.repository.js';
 
 export type ProductSort = 'newest' | 'price_asc' | 'price_desc';
 
@@ -21,19 +21,12 @@ export interface ListProductsQuery {
 @Injectable()
 export class CatalogService {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly catalogRepository: CatalogRepository,
     @Optional() private readonly searchService?: SearchService,
   ) {}
 
   listCategories() {
-    return this.prisma.category.findMany({
-      orderBy: { name: 'asc' },
-      include: {
-        _count: {
-          select: { products: { where: { isActive: true } } },
-        },
-      },
-    });
+    return this.catalogRepository.findCategoriesWithActiveCount();
   }
 
   async listProducts(query: ListProductsQuery) {
@@ -83,15 +76,8 @@ export class CatalogService {
       };
     }
 
-    if (minRating !== undefined && this.prisma.review?.groupBy) {
-      const ratedGroups = await this.prisma.review.groupBy({
-        by: ['productId'],
-        having: {
-          rating: {
-            _avg: { gte: minRating },
-          },
-        },
-      });
+    if (minRating !== undefined) {
+      const ratedGroups = await this.catalogRepository.findProductIdsByMinRating(minRating);
       const ratedIds = ratedGroups.map((g) => g.productId);
       if (ratedIds.length === 0) {
         return {
@@ -132,17 +118,9 @@ export class CatalogService {
             };
           }
 
-          const matched = await this.prisma.product.findMany({
-            where: {
-              id: { in: esResult.ids },
-              isActive: true,
-              ...(query.featured ? { isFeatured: true } : {}),
-              ...(query.flashSale ? { isFlashSale: true } : {}),
-            },
-            include: {
-              category: true,
-              variants: { orderBy: { id: 'asc' } },
-            },
+          const matched = await this.catalogRepository.findProductsByIds(esResult.ids, {
+            featured: query.featured,
+            flashSale: query.flashSale,
           });
 
           const byId = new Map(matched.map((p) => [p.id, p]));
@@ -184,19 +162,8 @@ export class CatalogService {
     }
 
     const [items, total] = await Promise.all([
-      this.prisma.product.findMany({
-        where,
-        orderBy,
-        skip,
-        take: limit,
-        include: {
-          category: true,
-          variants: {
-            orderBy: { id: 'asc' },
-          },
-        },
-      }),
-      this.prisma.product.count({ where }),
+      this.catalogRepository.findProducts(where, orderBy, skip, limit),
+      this.catalogRepository.countProducts(where),
     ]);
 
     return {
@@ -209,16 +176,7 @@ export class CatalogService {
   }
 
   async getProductBySlug(slug: string) {
-    const product = await this.prisma.product.findFirst({
-      where: { slug, isActive: true },
-      include: {
-        category: true,
-        variants: {
-          orderBy: { id: 'asc' },
-        },
-      },
-    });
-
+    const product = await this.catalogRepository.findActiveProductBySlug(slug);
     if (!product) {
       throw new NotFoundException('Product not found');
     }
@@ -230,16 +188,13 @@ export class CatalogService {
   private async attachRatingSummaries<T extends { id: number }>(
     products: T[],
   ): Promise<Array<T & { averageRating: number; reviewCount: number }>> {
-    if (products.length === 0 || !this.prisma.review?.groupBy) {
+    if (products.length === 0) {
       return products.map((p) => ({ ...p, averageRating: 0, reviewCount: 0 }));
     }
 
-    const stats = await this.prisma.review.groupBy({
-      by: ['productId'],
-      where: { productId: { in: products.map((p) => p.id) } },
-      _avg: { rating: true },
-      _count: { rating: true },
-    });
+    const stats = await this.catalogRepository.getReviewStatsByProductIds(
+      products.map((p) => p.id),
+    );
 
     const map = new Map(
       stats.map((s) => [

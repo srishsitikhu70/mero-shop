@@ -6,12 +6,12 @@ import {
   Optional,
   UnauthorizedException,
 } from '@nestjs/common';
-import { Role } from '../generated/prisma/enums.js';
 import type { User } from '../generated/prisma/client.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { Role } from '../generated/prisma/enums.js';
 import { DEFAULT_ROLE_PERMISSIONS, type Permission } from '../rbac/rbac.constants.js';
 import { RbacService } from '../rbac/rbac.service.js';
 import { ACCESS_TOKEN_TTL_SECONDS } from './auth.constants.js';
+import { AuthRepository } from './auth.repository.js';
 import type {
   AuthTokensResponse,
   CreateUserDto,
@@ -19,7 +19,12 @@ import type {
   RegisterDto,
   SanitizedUser,
 } from './auth.types.js';
-import { generateSessionToken, hashPassword, hashSessionToken, verifyPassword } from './crypto.util.js';
+import {
+  generateSessionToken,
+  hashPassword,
+  hashSessionToken,
+  verifyPassword,
+} from './crypto.util.js';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD_LENGTH = 8;
@@ -27,7 +32,7 @@ const MIN_PASSWORD_LENGTH = 8;
 @Injectable()
 export class AuthService {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly authRepository: AuthRepository,
     @Optional() private readonly rbacService?: RbacService,
   ) {}
 
@@ -36,20 +41,18 @@ export class AuthService {
     this.validatePassword(dto?.password);
     const name = this.normalizeName(dto?.name);
 
-    const existing = await this.prisma.user.findUnique({ where: { email } });
+    const existing = await this.authRepository.findUserByEmail(email);
     if (existing) {
       throw new ConflictException('An account with this email already exists');
     }
 
     const passwordHash = await hashPassword(dto.password);
-    const user = await this.prisma.user.create({
-      data: {
-        email,
-        name,
-        passwordHash,
-        role: Role.CUSTOMER,
-        isActive: true,
-      },
+    const user = await this.authRepository.createUser({
+      email,
+      name,
+      passwordHash,
+      role: Role.CUSTOMER,
+      isActive: true,
     });
 
     return this.issueAccessToken(user);
@@ -61,7 +64,7 @@ export class AuthService {
       throw new BadRequestException('Password is required');
     }
 
-    const user = await this.prisma.user.findUnique({ where: { email } });
+    const user = await this.authRepository.findUserByEmail(email);
     if (!user) {
       throw new UnauthorizedException('Invalid email or password');
     }
@@ -80,18 +83,13 @@ export class AuthService {
 
   async logout(token?: string | null): Promise<{ message: string }> {
     if (token) {
-      await this.prisma.session.deleteMany?.({
-        where: { tokenHash: hashSessionToken(token) },
-      });
+      await this.authRepository.deleteSessionByTokenHash(hashSessionToken(token));
     }
     return { message: 'Logged out successfully' };
   }
 
   async listRoles() {
-    const counts = await this.prisma.user.groupBy({
-      by: ['role'],
-      _count: { role: true },
-    });
+    const counts = await this.authRepository.countUsersByRole();
     const countMap = new Map(counts.map((c) => [c.role, c._count.role]));
 
     const descriptions: Record<Role, string> = {
@@ -109,7 +107,7 @@ export class AuthService {
   }
 
   async getProfile(userId: number): Promise<SanitizedUser> {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    const user = await this.authRepository.findUserById(userId);
     if (!user || !user.isActive) {
       throw new UnauthorizedException('User not found or inactive');
     }
@@ -127,31 +125,25 @@ export class AuthService {
       throw new BadRequestException('Invalid role');
     }
 
-    const existing = await this.prisma.user.findUnique({ where: { email } });
+    const existing = await this.authRepository.findUserByEmail(email);
     if (existing) {
       throw new ConflictException('An account with this email already exists');
     }
 
     const passwordHash = await hashPassword(dto.password);
-    const user = await this.prisma.user.create({
-      data: {
-        email,
-        name,
-        passwordHash,
-        role,
-        isActive: true,
-      },
+    const user = await this.authRepository.createUser({
+      email,
+      name,
+      passwordHash,
+      role,
+      isActive: true,
     });
 
     return this.sanitizeUser(user);
   }
 
   async listUsers(roleFilter?: Role): Promise<SanitizedUser[]> {
-    const users = await this.prisma.user.findMany({
-      where: roleFilter ? { role: roleFilter } : undefined,
-      orderBy: { createdAt: 'desc' },
-    });
-
+    const users = await this.authRepository.listUsers(roleFilter);
     return users.map((user) => this.sanitizeUser(user));
   }
 
@@ -164,7 +156,7 @@ export class AuthService {
       throw new BadRequestException('isActive must be a boolean');
     }
 
-    const existing = await this.prisma.user.findUnique({ where: { id: userId } });
+    const existing = await this.authRepository.findUserById(userId);
     if (!existing) {
       throw new NotFoundException('User not found');
     }
@@ -177,13 +169,10 @@ export class AuthService {
       await this.ensureAnotherActiveAdminExists(userId);
     }
 
-    const updated = await this.prisma.user.update({
-      where: { id: userId },
-      data: { isActive },
-    });
+    const updated = await this.authRepository.updateUser(userId, { isActive });
 
     if (!isActive) {
-      await this.prisma.session.deleteMany?.({ where: { userId } });
+      await this.authRepository.deleteSessionsByUserId(userId);
     }
 
     return this.sanitizeUser(updated);
@@ -194,7 +183,7 @@ export class AuthService {
     dto: { name?: string; role?: Role; isActive?: boolean },
     actorId?: number,
   ): Promise<SanitizedUser> {
-    const existing = await this.prisma.user.findUnique({ where: { id: userId } });
+    const existing = await this.authRepository.findUserById(userId);
     if (!existing) {
       throw new NotFoundException('User not found');
     }
@@ -224,24 +213,21 @@ export class AuthService {
       await this.ensureAnotherActiveAdminExists(userId);
     }
 
-    const updated = await this.prisma.user.update({
-      where: { id: userId },
-      data: {
-        name: dto?.name !== undefined ? this.normalizeName(dto.name) : undefined,
-        role: dto?.role,
-        isActive: dto?.isActive,
-      },
+    const updated = await this.authRepository.updateUser(userId, {
+      name: dto?.name !== undefined ? this.normalizeName(dto.name) : undefined,
+      role: dto?.role,
+      isActive: dto?.isActive,
     });
 
     if (dto?.isActive === false) {
-      await this.prisma.session.deleteMany?.({ where: { userId } });
+      await this.authRepository.deleteSessionsByUserId(userId);
     }
 
     return this.sanitizeUser(updated);
   }
 
   async deleteUserByAdmin(userId: number, actorId?: number): Promise<{ deleted: true }> {
-    const existing = await this.prisma.user.findUnique({ where: { id: userId } });
+    const existing = await this.authRepository.findUserById(userId);
     if (!existing) {
       throw new NotFoundException('User not found');
     }
@@ -254,19 +240,15 @@ export class AuthService {
       await this.ensureAnotherActiveAdminExists(userId);
     }
 
-    await this.prisma.user.delete({ where: { id: userId } });
+    await this.authRepository.deleteUser(userId);
     return { deleted: true };
   }
 
   private async ensureAnotherActiveAdminExists(excludedUserId: number): Promise<void> {
-    if (!this.prisma.user.count) return;
-    const otherAdmins = await this.prisma.user.count({
-      where: {
-        id: { not: excludedUserId },
-        role: Role.ADMIN,
-        isActive: true,
-      },
-    });
+    const otherAdmins = await this.authRepository.countOtherActiveAdmins(
+      excludedUserId,
+      Role.ADMIN,
+    );
     if (otherAdmins === 0) {
       throw new BadRequestException('At least one active ADMIN account must remain');
     }
@@ -277,12 +259,10 @@ export class AuthService {
     const tokenHash = hashSessionToken(accessToken);
     const expiresAt = new Date(Date.now() + ACCESS_TOKEN_TTL_SECONDS * 1000);
 
-    await this.prisma.session.create({
-      data: {
-        userId: user.id,
-        tokenHash,
-        expiresAt,
-      },
+    await this.authRepository.createSession({
+      userId: user.id,
+      tokenHash,
+      expiresAt,
     });
 
     const permissions = await this.resolvePermissions(user.role);

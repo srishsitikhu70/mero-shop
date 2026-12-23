@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { CartRepository } from './cart.repository.js';
 
 export interface AddCartItemDto {
   variantId: number;
@@ -16,25 +16,10 @@ export interface MergeCartDto {
 
 @Injectable()
 export class CartService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly cartRepository: CartRepository) {}
 
   async getCart(userId: number) {
-    const cart = await this.prisma.cart.findUnique({
-      where: { userId },
-      include: {
-        items: {
-          orderBy: { createdAt: 'asc' },
-          include: {
-            variant: {
-              include: {
-                product: true,
-              },
-            },
-          },
-        },
-      },
-    });
-
+    const cart = await this.cartRepository.findCartWithItems(userId);
     if (!cart) {
       return { id: null, items: [], subtotal: '0.00', itemCount: 0 };
     }
@@ -53,24 +38,13 @@ export class CartService {
       throw new BadRequestException('Quantity must be at least 1');
     }
 
-    const variant = await this.prisma.productVariant.findUnique({
-      where: { id: variantId },
-      include: { product: true },
-    });
-
+    const variant = await this.cartRepository.findVariantWithProduct(variantId);
     if (!variant || !variant.product.isActive) {
       throw new NotFoundException('Product variant not found');
     }
 
-    const cart = await this.prisma.cart.upsert({
-      where: { userId },
-      update: {},
-      create: { userId },
-    });
-
-    const existingItem = await this.prisma.cartItem.findUnique({
-      where: { cartId_variantId: { cartId: cart.id, variantId } },
-    });
+    const cart = await this.cartRepository.upsertCart(userId);
+    const existingItem = await this.cartRepository.findCartItem(cart.id, variantId);
 
     const nextQuantity = (existingItem?.quantity ?? 0) + quantity;
     if (nextQuantity > variant.stock) {
@@ -79,12 +53,7 @@ export class CartService {
       );
     }
 
-    await this.prisma.cartItem.upsert({
-      where: { cartId_variantId: { cartId: cart.id, variantId } },
-      update: { quantity: nextQuantity },
-      create: { cartId: cart.id, variantId, quantity: nextQuantity },
-    });
-
+    await this.cartRepository.upsertCartItem(cart.id, variantId, nextQuantity);
     return this.getCart(userId);
   }
 
@@ -94,22 +63,17 @@ export class CartService {
       throw new BadRequestException('Quantity must be an integer');
     }
 
-    const cart = await this.prisma.cart.findUnique({ where: { userId } });
+    const cart = await this.cartRepository.findCartByUserId(userId);
     if (!cart) {
       throw new NotFoundException('Cart not found');
     }
 
     if (quantity <= 0) {
-      await this.prisma.cartItem.deleteMany({
-        where: { cartId: cart.id, variantId },
-      });
+      await this.cartRepository.deleteCartItemByVariant(cart.id, variantId);
       return this.getCart(userId);
     }
 
-    const variant = await this.prisma.productVariant.findUnique({
-      where: { id: variantId },
-      include: { product: true },
-    });
+    const variant = await this.cartRepository.findVariantWithProduct(variantId);
     if (!variant || !variant.product.isActive) {
       throw new NotFoundException('Product variant not found');
     }
@@ -120,27 +84,19 @@ export class CartService {
       );
     }
 
-    const existing = await this.prisma.cartItem.findUnique({
-      where: { cartId_variantId: { cartId: cart.id, variantId } },
-    });
+    const existing = await this.cartRepository.findCartItem(cart.id, variantId);
     if (!existing) {
       throw new NotFoundException('Item not in cart');
     }
 
-    await this.prisma.cartItem.update({
-      where: { id: existing.id },
-      data: { quantity },
-    });
-
+    await this.cartRepository.updateCartItemQuantity(existing.id, quantity);
     return this.getCart(userId);
   }
 
   async removeItem(userId: number, variantId: number) {
-    const cart = await this.prisma.cart.findUnique({ where: { userId } });
+    const cart = await this.cartRepository.findCartByUserId(userId);
     if (cart) {
-      await this.prisma.cartItem.deleteMany({
-        where: { cartId: cart.id, variantId },
-      });
+      await this.cartRepository.deleteCartItemByVariant(cart.id, variantId);
     }
     return this.getCart(userId);
   }
@@ -151,11 +107,7 @@ export class CartService {
       return this.getCart(userId);
     }
 
-    const cart = await this.prisma.cart.upsert({
-      where: { userId },
-      update: {},
-      create: { userId },
-    });
+    const cart = await this.cartRepository.upsertCart(userId);
 
     for (const entry of items) {
       if (!entry || typeof entry !== 'object') {
@@ -167,24 +119,14 @@ export class CartService {
         continue;
       }
 
-      const variant = await this.prisma.productVariant.findUnique({
-        where: { id: variantId },
-        include: { product: true },
-      });
+      const variant = await this.cartRepository.findVariantWithProduct(variantId);
       if (!variant || !variant.product.isActive || variant.stock <= 0) {
         continue;
       }
 
-      const existing = await this.prisma.cartItem.findUnique({
-        where: { cartId_variantId: { cartId: cart.id, variantId } },
-      });
-
+      const existing = await this.cartRepository.findCartItem(cart.id, variantId);
       const cappedQuantity = Math.min(variant.stock, (existing?.quantity ?? 0) + qty);
-      await this.prisma.cartItem.upsert({
-        where: { cartId_variantId: { cartId: cart.id, variantId } },
-        update: { quantity: cappedQuantity },
-        create: { cartId: cart.id, variantId, quantity: cappedQuantity },
-      });
+      await this.cartRepository.upsertCartItem(cart.id, variantId, cappedQuantity);
     }
 
     return this.getCart(userId);
