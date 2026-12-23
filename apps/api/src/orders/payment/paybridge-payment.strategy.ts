@@ -49,9 +49,13 @@ export class PayBridgePaymentStrategy implements PaymentStrategy {
     shippingAddress: PayBridgeShippingAddress;
   }): Promise<{ sessionId: string; checkoutUrl: string }> {
     const client = this.getClient();
-    const frontendUrl = (
-      this.configService.get<string>('FRONTEND_URL')?.trim() || 'http://localhost:3000'
-    ).replace(/\/+$/, '');
+    const rawFrontendUrls = (
+      this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000'
+    )
+      .split(',')
+      .map((url) => url.trim().replace(/\/+$/, ''))
+      .filter(Boolean);
+    const frontendUrl = rawFrontendUrls[0] || 'http://localhost:3000';
 
     const amountPaisa = Math.round(params.totalNpr * 100);
     if (!Number.isFinite(amountPaisa) || amountPaisa < 100) {
