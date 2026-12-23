@@ -216,14 +216,14 @@ export default function AdminDashboardPage() {
               {stats?.lowStockVariants.length ? (
                 <ul className="mt-4 divide-y divide-zinc-100 text-sm">
                   {stats.lowStockVariants.map((v) => (
-                    <li key={v.id} className="flex items-center justify-between py-2.5">
-                      <div>
+                    <li key={v.id} className="flex items-center justify-between gap-3 py-2.5">
+                      <div className="min-w-0">
                         <p className="font-medium text-zinc-900">
                           {v.product.name} — {v.name}
                         </p>
                         <p className="text-xs text-zinc-500">SKU: {v.sku}</p>
                       </div>
-                      <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700">
+                      <span className="shrink-0 whitespace-nowrap rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700">
                         {v.stock} left
                       </span>
                     </li>

@@ -123,26 +123,28 @@ export default function AdminCustomersPage() {
             <table className="w-full text-left text-sm">
               <thead className="border-b border-zinc-200 text-xs uppercase text-zinc-500">
                 <tr>
-                  <th className="py-2 pr-4">Name</th>
-                  <th className="py-2 pr-4">Email</th>
-                  <th className="py-2 pr-4">Phone</th>
-                  <th className="py-2 pr-4">Status</th>
-                  <th className="py-2 pr-4">Joined</th>
-                  <th className="py-2 text-right">Actions</th>
+                  <th className="whitespace-nowrap py-2 pr-4">Name</th>
+                  <th className="whitespace-nowrap py-2 pr-4">Email</th>
+                  <th className="whitespace-nowrap py-2 pr-4">Phone</th>
+                  <th className="whitespace-nowrap py-2 pr-4">Status</th>
+                  <th className="whitespace-nowrap py-2 pr-4">Joined</th>
+                  <th className="whitespace-nowrap py-2 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100">
                 {customers.map((c) => (
                   <tr key={c.id}>
-                    <td className="py-3 pr-4 font-medium text-zinc-900">{c.name ?? '—'}</td>
+                    <td className="whitespace-nowrap py-3 pr-4 font-medium text-zinc-900">
+                      {c.name ?? '—'}
+                    </td>
                     <td className="py-3 pr-4 text-zinc-600">{c.email}</td>
-                    <td className="py-3 pr-4 text-zinc-600">{c.phone ?? '—'}</td>
-                    <td className="py-3 pr-4">
+                    <td className="whitespace-nowrap py-3 pr-4 text-zinc-600">{c.phone ?? '—'}</td>
+                    <td className="whitespace-nowrap py-3 pr-4">
                       <Badge variant={c.isActive ? 'success' : 'secondary'}>
                         {c.isActive ? 'Active' : 'Inactive'}
                       </Badge>
                     </td>
-                    <td className="py-3 pr-4 text-zinc-500">
+                    <td className="whitespace-nowrap py-3 pr-4 text-zinc-500">
                       {new Date(c.createdAt).toLocaleDateString()}
                     </td>
                     <td className="py-3 text-right">

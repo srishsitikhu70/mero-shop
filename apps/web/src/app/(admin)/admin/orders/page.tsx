@@ -145,32 +145,34 @@ export default function AdminOrdersPage() {
             <table className="w-full text-left text-sm">
               <thead className="border-b border-zinc-200 text-xs uppercase text-zinc-500">
                 <tr>
-                  <th className="py-2 pr-4">Order</th>
-                  <th className="py-2 pr-4">Customer</th>
-                  <th className="py-2 pr-4">Total</th>
-                  <th className="py-2 pr-4">Order Status</th>
-                  <th className="py-2 pr-4">Payment</th>
-                  <th className="py-2 text-right">Actions</th>
+                  <th className="whitespace-nowrap py-2 pr-4">Order</th>
+                  <th className="whitespace-nowrap py-2 pr-4">Customer</th>
+                  <th className="whitespace-nowrap py-2 pr-4">Total</th>
+                  <th className="whitespace-nowrap py-2 pr-4">Order Status</th>
+                  <th className="whitespace-nowrap py-2 pr-4">Payment</th>
+                  <th className="whitespace-nowrap py-2 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100">
                 {orders.map((order) => (
                   <tr key={order.id}>
-                    <td className="py-3 pr-4 font-medium text-zinc-900">{order.orderNumber}</td>
+                    <td className="whitespace-nowrap py-3 pr-4 font-medium text-zinc-900">
+                      {order.orderNumber}
+                    </td>
                     <td className="py-3 pr-4 text-zinc-700">
                       {order.user?.email ?? `${order.shippingAddress.fullName} (Guest)`}
                     </td>
-                    <td className="py-3 pr-4 font-semibold text-zinc-900">
+                    <td className="whitespace-nowrap py-3 pr-4 font-semibold text-zinc-900">
                       <FormatCurrency value={order.total} />
                     </td>
-                    <td className="py-3 pr-4">
-                      <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-800">
+                    <td className="whitespace-nowrap py-3 pr-4">
+                      <span className="inline-flex whitespace-nowrap rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-800">
                         {order.orderStatus}
                       </span>
                     </td>
-                    <td className="py-3 pr-4">
+                    <td className="whitespace-nowrap py-3 pr-4">
                       <span
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                        className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${
                           order.paymentStatus === 'PAID'
                             ? 'bg-emerald-50 text-emerald-700'
                             : order.paymentStatus === 'FAILED'

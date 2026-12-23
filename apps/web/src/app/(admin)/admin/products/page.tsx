@@ -371,20 +371,20 @@ export default function AdminProductsPage() {
             <table className="w-full text-left text-sm">
               <thead className="border-b border-zinc-200 text-xs uppercase text-zinc-500">
                 <tr>
-                  <th className="py-2 pr-4">Product</th>
-                  <th className="py-2 pr-4">Category</th>
-                  <th className="py-2 pr-4">Base Price</th>
-                  <th className="py-2 pr-4">Variants</th>
-                  <th className="py-2 pr-4">Status</th>
-                  <th className="py-2 text-right">Actions</th>
+                  <th className="whitespace-nowrap py-2 pr-4">Product</th>
+                  <th className="whitespace-nowrap py-2 pr-4">Category</th>
+                  <th className="whitespace-nowrap py-2 pr-4">Base Price</th>
+                  <th className="whitespace-nowrap py-2 pr-4">Variants</th>
+                  <th className="whitespace-nowrap py-2 pr-4">Status</th>
+                  <th className="whitespace-nowrap py-2 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100">
                 {products.map((p) => (
                   <tr key={p.id}>
                     <td className="py-3 pr-4 font-medium text-zinc-900">{p.name}</td>
-                    <td className="py-3 pr-4 text-zinc-600">{p.category.name}</td>
-                    <td className="py-3 pr-4 font-semibold text-zinc-900">
+                    <td className="whitespace-nowrap py-3 pr-4 text-zinc-600">{p.category.name}</td>
+                    <td className="whitespace-nowrap py-3 pr-4 font-semibold text-zinc-900">
                       <FormatCurrency value={p.basePrice} />
                     </td>
                     <td className="py-3 pr-4 text-zinc-700">{p.variants.length}</td>

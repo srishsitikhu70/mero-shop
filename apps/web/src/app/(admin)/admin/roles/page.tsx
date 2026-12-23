@@ -150,7 +150,7 @@ export default function AdminRolesPage() {
       {loading ? (
         <p className="text-sm text-zinc-500">Loading roles...</p>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {roles.map((role) => {
             const assignedCount = role.permissions?.length ?? 0;
             return (
@@ -159,12 +159,14 @@ export default function AdminRolesPage() {
                 className="flex flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-6"
               >
                 <div>
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <Shield className="h-4 w-4 text-zinc-700" />
+                      <Shield className="h-4 w-4 shrink-0 text-zinc-700" />
                       <h2 className="text-base font-semibold text-zinc-900">{role.label}</h2>
                     </div>
-                    <Badge variant="secondary">{role.name}</Badge>
+                    <Badge variant="secondary" className="shrink-0 whitespace-nowrap">
+                      {role.name}
+                    </Badge>
                   </div>
                   <p className="mt-3 text-sm text-zinc-600">{role.description}</p>
                 </div>
