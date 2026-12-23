@@ -6,12 +6,14 @@ import {
   ChevronDown,
   LogIn,
   LogOut,
+  Menu,
   Package,
   ShieldCheck,
   ShoppingBag,
   ShoppingCart,
   User,
   UserPlus,
+  X,
 } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import { BrandLogo } from '@/components/BrandLogo';
@@ -25,6 +27,7 @@ export function CustomerHeader() {
   const cartCount = items.length;
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -46,32 +49,32 @@ export function CustomerHeader() {
   }, [menuOpen]);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-        <div className="flex items-center gap-8">
-          <Link href="/" className="inline-flex items-center">
+    <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/95 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6 sm:py-4">
+        <div className="flex min-w-0 items-center gap-8">
+          <Link href="/" className="inline-flex shrink-0 items-center whitespace-nowrap">
             <BrandLogo size="md" />
           </Link>
-          <nav className="hidden items-center gap-6 text-sm font-medium text-zinc-600 sm:flex">
-            <Link href="/products" className="inline-flex items-center gap-1.5 hover:text-zinc-900">
+          <nav className="hidden items-center gap-6 text-sm font-medium text-zinc-600 sm:flex dark:text-zinc-300">
+            <Link href="/products" className="inline-flex items-center gap-1.5 hover:text-zinc-900 dark:hover:text-zinc-100">
               <Package className="h-4 w-4" />
               Shop
             </Link>
-            <Link href="/contact" className="hover:text-zinc-900">
+            <Link href="/contact" className="hover:text-zinc-900 dark:hover:text-zinc-100">
               Contact
             </Link>
             {user && (
               <>
-                <Link href="/orders" className="hover:text-zinc-900">
+                <Link href="/orders" className="hover:text-zinc-900 dark:hover:text-zinc-100">
                   Orders
                 </Link>
-                <Link href="/account" className="hover:text-zinc-900">
+                <Link href="/account" className="hover:text-zinc-900 dark:hover:text-zinc-100">
                   Account
                 </Link>
               </>
             )}
             {user?.role === 'ADMIN' && (
-              <Link href="/admin" className="inline-flex items-center gap-1 hover:text-zinc-900">
+              <Link href="/admin" className="inline-flex items-center gap-1 hover:text-zinc-900 dark:hover:text-zinc-100">
                 <ShieldCheck className="h-4 w-4" />
                 Admin
               </Link>
@@ -79,8 +82,10 @@ export function CustomerHeader() {
           </nav>
         </div>
 
-        <div className="flex items-center gap-3">
-          <ThemeSwitcher scope="storefront" />
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          <div className="hidden sm:block">
+            <ThemeSwitcher scope="storefront" />
+          </div>
           <Link
             href="/cart"
             aria-label="Shopping cart"
@@ -97,7 +102,10 @@ export function CustomerHeader() {
           <div className="relative" ref={menuRef}>
             <button
               type="button"
-              onClick={() => setMenuOpen((prev) => !prev)}
+              onClick={() => {
+                setMobileNavOpen(false);
+                setMenuOpen((prev) => !prev);
+              }}
               aria-expanded={menuOpen}
               aria-haspopup="menu"
               aria-label="Profile menu"
@@ -196,8 +204,81 @@ export function CustomerHeader() {
               </div>
             )}
           </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMenuOpen(false);
+              setMobileNavOpen((prev) => !prev);
+            }}
+            aria-expanded={mobileNavOpen}
+            aria-label="Toggle navigation menu"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-300 bg-white text-zinc-900 transition-colors hover:bg-zinc-50 sm:hidden dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+          >
+            {mobileNavOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
         </div>
       </div>
+
+      {mobileNavOpen && (
+        <nav
+          aria-label="Mobile navigation"
+          className="border-t border-zinc-200 bg-white px-4 pb-4 pt-3 sm:hidden dark:border-zinc-800 dark:bg-zinc-950"
+        >
+          <div className="flex flex-col gap-1 text-sm font-medium text-zinc-700 dark:text-zinc-200">
+            <Link
+              href="/products"
+              onClick={() => setMobileNavOpen(false)}
+              className="flex items-center gap-2 rounded-lg px-3 py-2.5 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            >
+              <Package className="h-4 w-4 text-zinc-500" />
+              Shop
+            </Link>
+            <Link
+              href="/contact"
+              onClick={() => setMobileNavOpen(false)}
+              className="rounded-lg px-3 py-2.5 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            >
+              Contact
+            </Link>
+            {user && (
+              <>
+                <Link
+                  href="/orders"
+                  onClick={() => setMobileNavOpen(false)}
+                  className="rounded-lg px-3 py-2.5 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                >
+                  Orders
+                </Link>
+                <Link
+                  href="/account"
+                  onClick={() => setMobileNavOpen(false)}
+                  className="rounded-lg px-3 py-2.5 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                >
+                  Account
+                </Link>
+              </>
+            )}
+            {user?.role === 'ADMIN' && (
+              <Link
+                href="/admin"
+                onClick={() => setMobileNavOpen(false)}
+                className="flex items-center gap-2 rounded-lg px-3 py-2.5 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              >
+                <ShieldCheck className="h-4 w-4 text-zinc-500" />
+                Admin
+              </Link>
+            )}
+          </div>
+
+          <div className="mt-3 flex items-center justify-between border-t border-zinc-100 pt-3 dark:border-zinc-800">
+            <span className="px-3 text-xs font-medium text-zinc-500 dark:text-zinc-400">
+              Theme
+            </span>
+            <ThemeSwitcher scope="storefront" />
+          </div>
+        </nav>
+      )}
     </header>
   );
 }

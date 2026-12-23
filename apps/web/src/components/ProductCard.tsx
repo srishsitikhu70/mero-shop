@@ -22,7 +22,7 @@ export function ProductCard({ product }: { product: Product }) {
           sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 25vw"
           className="object-cover transition-transform duration-500 ease-out group-hover:scale-110"
         />
-        <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-xs font-medium text-zinc-800 backdrop-blur dark:bg-zinc-900/90 dark:text-zinc-100">
+        <span className="absolute left-3 top-3 z-10 rounded-full bg-white/95 px-2.5 py-1 text-xs font-medium text-zinc-800 shadow-sm ring-1 ring-black/5 dark:bg-zinc-900/95 dark:text-zinc-100 dark:ring-white/10">
           {product.category.name}
         </span>
       </div>
