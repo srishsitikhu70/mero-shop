@@ -211,63 +211,53 @@ export default function HomePage() {
       </section>
 
       {/* 24-Hour Flash Sale Section */}
-      <section className="mx-auto max-w-6xl px-6 pt-10">
-        <div className="rounded-2xl border border-red-200 bg-white p-6">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-100 pb-4">
-            <div className="flex items-center gap-3">
-              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-red-600 text-white">
-                <Zap className="h-5 w-5" />
-              </span>
-              <div>
-                <h2 className="text-xl font-bold tracking-tight text-zinc-900">
-                  24-Hour Flash Sale
-                </h2>
-                <p className="text-xs text-zinc-500">
-                  Limited-time deals refreshing every 24 hours.
-                </p>
+      {flashSaleProducts.length > 0 && (
+        <section className="mx-auto max-w-6xl px-6 pt-10">
+          <div className="rounded-2xl bg-white p-6">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-100 pb-4">
+              <div className="flex items-center gap-3">
+                <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-red-600 text-white">
+                  <Zap className="h-5 w-5" />
+                </span>
+                <div>
+                  <h2 className="text-xl font-bold tracking-tight text-zinc-900">
+                    24-Hour Flash Sale
+                  </h2>
+                  <p className="text-xs text-zinc-500">
+                    Limited-time deals refreshing every 24 hours.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Clock className="h-4 w-4 text-red-600" />
+                <span className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+                  Ends in
+                </span>
+                <div className="flex items-center gap-1 font-mono text-sm font-bold">
+                  <span className="rounded-md bg-zinc-900 px-2 py-1 text-white">
+                    {countdown.hh}
+                  </span>
+                  <span className="text-zinc-500">:</span>
+                  <span className="rounded-md bg-zinc-900 px-2 py-1 text-white">
+                    {countdown.mm}
+                  </span>
+                  <span className="text-zinc-500">:</span>
+                  <span className="rounded-md bg-red-600 px-2 py-1 text-white">
+                    {countdown.ss}
+                  </span>
+                </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <Clock className="h-4 w-4 text-red-600" />
-              <span className="text-xs font-medium uppercase tracking-wide text-zinc-500">
-                Ends in
-              </span>
-              <div className="flex items-center gap-1 font-mono text-sm font-bold">
-                <span className="rounded-md bg-zinc-900 px-2 py-1 text-white">
-                  {countdown.hh}
-                </span>
-                <span className="text-zinc-500">:</span>
-                <span className="rounded-md bg-zinc-900 px-2 py-1 text-white">
-                  {countdown.mm}
-                </span>
-                <span className="text-zinc-500">:</span>
-                <span className="rounded-md bg-red-600 px-2 py-1 text-white">
-                  {countdown.ss}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {flashSaleQuery.isLoading ? (
-            <p className="mt-6 text-sm text-zinc-500">Loading flash sale deals...</p>
-          ) : flashSaleProducts.length === 0 ? (
-            <p className="mt-6 text-sm text-zinc-500">
-              No flash sale items active right now. Check back soon or browse our{' '}
-              <Link href="/products" className="font-medium text-zinc-900 underline">
-                full catalog
-              </Link>
-              .
-            </p>
-          ) : (
             <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
               {flashSaleProducts.map((product) => (
                 <ProductCard key={product.id} product={product} />
               ))}
             </div>
-          )}
-        </div>
-      </section>
+          </div>
+        </section>
+      )}
 
       <section className="mt-10 border-y border-zinc-200 bg-white">
         <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 px-6 py-16 lg:grid-cols-2">
