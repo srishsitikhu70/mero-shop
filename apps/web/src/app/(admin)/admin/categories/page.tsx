@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { Eye, Pencil, Plus, Trash2 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -25,12 +26,7 @@ import {
   updateAdminCategory,
 } from '@/lib/admin';
 import { fetchCategories, type Category } from '@/lib/catalog';
-
-interface CategoryFormValues {
-  name: string;
-  description: string;
-  imageUrl: string;
-}
+import { categorySchema, type CategoryFormValues } from '@/schemas/category.schema';
 
 export default function AdminCategoriesPage() {
   const queryClient = useQueryClient();
@@ -43,6 +39,7 @@ export default function AdminCategoriesPage() {
   const [deleting, setDeleting] = useState(false);
 
   const categoryForm = useForm<CategoryFormValues>({
+    resolver: zodResolver(categorySchema),
     defaultValues: {
       name: '',
       description: '',
@@ -265,6 +262,7 @@ export default function AdminCategoriesPage() {
           </DialogHeader>
 
           <form
+            noValidate
             onSubmit={categoryForm.handleSubmit(handleSubmitCategory)}
             className="mt-4 space-y-4"
           >
@@ -275,8 +273,13 @@ export default function AdminCategoriesPage() {
                 id="cat-name"
                 type="text"
                 placeholder="e.g. Electronics"
-                {...categoryForm.register('name', { required: true })}
+                {...categoryForm.register('name')}
               />
+              {categoryForm.formState.errors.name && (
+                <p className="text-xs text-red-600">
+                  {categoryForm.formState.errors.name.message}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -287,6 +290,11 @@ export default function AdminCategoriesPage() {
                 placeholder="Short category description..."
                 {...categoryForm.register('description')}
               />
+              {categoryForm.formState.errors.description && (
+                <p className="text-xs text-red-600">
+                  {categoryForm.formState.errors.description.message}
+                </p>
+              )}
             </div>
 
             <ImageUploadField

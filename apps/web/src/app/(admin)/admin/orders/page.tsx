@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { Eye, Pencil, Trash2 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -25,7 +26,8 @@ import {
   updateAdminOrderStatus,
   type AdminOrder,
 } from '@/lib/admin';
-import type { OrderStatus, PaymentStatus } from '@/lib/orders';
+import type { OrderStatus } from '@/lib/orders';
+import { editOrderSchema, type EditOrderFormValues } from '@/schemas/order.schema';
 
 const VALID_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   PENDING: ['CONFIRMED', 'CANCELLED'],
@@ -34,11 +36,6 @@ const VALID_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   DELIVERED: [],
   CANCELLED: [],
 };
-
-interface EditOrderFormValues {
-  orderStatus: OrderStatus;
-  paymentStatus: PaymentStatus;
-}
 
 export default function AdminOrdersPage() {
   const queryClient = useQueryClient();
@@ -50,7 +47,9 @@ export default function AdminOrdersPage() {
   const [deletingOrder, setDeletingOrder] = useState<AdminOrder | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const editForm = useForm<EditOrderFormValues>();
+  const editForm = useForm<EditOrderFormValues>({
+    resolver: zodResolver(editOrderSchema),
+  });
 
   const ordersQuery = useQuery({
     queryKey: ['admin', 'orders'],
@@ -314,7 +313,7 @@ export default function AdminOrdersPage() {
           </DialogHeader>
 
           {editingOrder && (
-            <form onSubmit={editForm.handleSubmit(handleSaveOrder)} className="mt-4 space-y-4">
+            <form noValidate onSubmit={editForm.handleSubmit(handleSaveOrder)} className="mt-4 space-y-4">
               <StatusAlert message={modalError} />
               <div className="space-y-1.5">
                 <Label htmlFor="edit-order-status">Order Status</Label>
@@ -330,6 +329,11 @@ export default function AdminOrdersPage() {
                     </option>
                   ))}
                 </Select>
+                {editForm.formState.errors.orderStatus && (
+                  <p className="text-xs text-red-600">
+                    {editForm.formState.errors.orderStatus.message}
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -347,6 +351,11 @@ export default function AdminOrdersPage() {
                   <option value="PAID">PAID</option>
                   <option value="FAILED">FAILED</option>
                 </Select>
+                {editForm.formState.errors.paymentStatus && (
+                  <p className="text-xs text-red-600">
+                    {editForm.formState.errors.paymentStatus.message}
+                  </p>
+                )}
               </div>
 
               <DialogFooter>

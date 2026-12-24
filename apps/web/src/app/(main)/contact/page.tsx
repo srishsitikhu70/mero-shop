@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { CheckCircle2, Mail, MapPin, MessageSquare, Phone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -10,14 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { fetchProducts } from '@/lib/catalog';
-
-interface ContactFormValues {
-  name: string;
-  email: string;
-  productSlug: string;
-  subject: string;
-  message: string;
-}
+import { contactSchema, type ContactFormValues } from '@/schemas/contact.schema';
 
 export default function ContactPage() {
   const [submitted, setSubmitted] = useState<ContactFormValues | null>(null);
@@ -40,6 +34,7 @@ export default function ContactPage() {
   const products = productsQuery.data?.items ?? [];
 
   const form = useForm<ContactFormValues>({
+    resolver: zodResolver(contactSchema),
     defaultValues: {
       name: '',
       email: '',
@@ -129,7 +124,7 @@ export default function ContactPage() {
                 </div>
               </div>
             ) : (
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                 <div className="flex items-center gap-2 border-b border-zinc-100 pb-3">
                   <MessageSquare className="h-5 w-5 text-zinc-700" />
                   <h2 className="text-base font-semibold text-zinc-900">Product Inquiry Form</h2>
@@ -142,8 +137,11 @@ export default function ContactPage() {
                       id="contact-name"
                       type="text"
                       placeholder="Enter your full name"
-                      {...form.register('name', { required: true })}
+                      {...form.register('name')}
                     />
+                    {form.formState.errors.name && (
+                      <p className="text-xs text-red-600">{form.formState.errors.name.message}</p>
+                    )}
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="contact-email">Email Address</Label>
@@ -151,8 +149,11 @@ export default function ContactPage() {
                       id="contact-email"
                       type="email"
                       placeholder="Enter your email"
-                      {...form.register('email', { required: true })}
+                      {...form.register('email')}
                     />
+                    {form.formState.errors.email && (
+                      <p className="text-xs text-red-600">{form.formState.errors.email.message}</p>
+                    )}
                   </div>
                 </div>
 
@@ -178,8 +179,11 @@ export default function ContactPage() {
                       id="contact-subject"
                       type="text"
                       placeholder="Enter your subject"
-                      {...form.register('subject', { required: true })}
+                      {...form.register('subject')}
                     />
+                    {form.formState.errors.subject && (
+                      <p className="text-xs text-red-600">{form.formState.errors.subject.message}</p>
+                    )}
                   </div>
                 </div>
 
@@ -189,8 +193,11 @@ export default function ContactPage() {
                     id="contact-message"
                     rows={4}
                     placeholder="Enter your message"
-                    {...form.register('message', { required: true })}
+                    {...form.register('message')}
                   />
+                  {form.formState.errors.message && (
+                    <p className="text-xs text-red-600">{form.formState.errors.message.message}</p>
+                  )}
                 </div>
 
                 <Button type="submit" size="lg" className="w-full sm:w-auto">

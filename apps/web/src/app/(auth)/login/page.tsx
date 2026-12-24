@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { Lock, LogIn, Mail } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
@@ -12,11 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PasswordInput } from '@/components/ui/password-input';
 import { getRoleHomePath } from '@/lib/auth';
-
-interface LoginFormValues {
-  email: string;
-  password: string;
-}
+import { loginSchema, type LoginFormValues } from '@/schemas/auth.schema';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -28,6 +25,7 @@ export default function LoginPage() {
     handleSubmit,
     formState: { isSubmitting, errors },
   } = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
     defaultValues: {
       email: '',
       password: '',
@@ -62,7 +60,7 @@ export default function LoginPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="email" className="inline-flex items-center gap-1.5">
                 <Mail className="h-3.5 w-3.5 text-zinc-500" />
@@ -72,7 +70,7 @@ export default function LoginPage() {
                 id="email"
                 type="email"
                 placeholder="Enter your email"
-                {...register('email', { required: 'Email is required' })}
+                {...register('email')}
               />
               {errors.email && (
                 <p className="text-xs text-red-600">{errors.email.message}</p>
@@ -87,7 +85,7 @@ export default function LoginPage() {
               <PasswordInput
                 id="password"
                 placeholder="Enter your password"
-                {...register('password', { required: 'Password is required' })}
+                {...register('password')}
               />
               {errors.password && (
                 <p className="text-xs text-red-600">{errors.password.message}</p>

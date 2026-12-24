@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { Eye, Pencil, Trash2 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -25,11 +26,7 @@ import {
   updateUserByAdmin,
   type AuthUser,
 } from '@/lib/auth';
-
-interface EditCustomerFormValues {
-  name: string;
-  isActive: boolean;
-}
+import { editCustomerSchema, type EditCustomerFormValues } from '@/schemas/user.schema';
 
 export default function AdminCustomersPage() {
   const queryClient = useQueryClient();
@@ -41,7 +38,9 @@ export default function AdminCustomersPage() {
   const [deletingCustomer, setDeletingCustomer] = useState<AuthUser | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const editForm = useForm<EditCustomerFormValues>();
+  const editForm = useForm<EditCustomerFormValues>({
+    resolver: zodResolver(editCustomerSchema),
+  });
 
   const customersQuery = useQuery({
     queryKey: ['admin', 'customers'],
@@ -248,7 +247,7 @@ export default function AdminCustomersPage() {
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={editForm.handleSubmit(handleUpdateCustomer)} className="mt-4 space-y-4">
+          <form noValidate onSubmit={editForm.handleSubmit(handleUpdateCustomer)} className="mt-4 space-y-4">
             <StatusAlert message={modalError} />
             <div className="space-y-1.5">
               <Label htmlFor="edit-customer-name">Name</Label>
@@ -257,6 +256,9 @@ export default function AdminCustomersPage() {
                 type="text"
                 {...editForm.register('name')}
               />
+              {editForm.formState.errors.name && (
+                <p className="text-xs text-red-600">{editForm.formState.errors.name.message}</p>
+              )}
             </div>
 
             <Label htmlFor="edit-customer-active" className="flex items-center gap-2 font-normal">

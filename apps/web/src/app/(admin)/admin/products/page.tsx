@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { Eye, Pencil, Plus, Trash2 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -33,48 +34,17 @@ import {
   updateAdminVariantStock,
 } from '@/lib/admin';
 import { fetchCategories, type Product } from '@/lib/catalog';
+import {
+  createProductSchema,
+  editProductSchema,
+  productVariantSchema,
+  type CreateProductFormValues,
+  type EditProductFormValues,
+  type ProductVariantFormValues,
+} from '@/schemas/product.schema';
 
-interface ProductVariantInput {
-  sku: string;
-  name: string;
-  size: string;
-  color: string;
-  imageUrl: string;
-  price: string;
-  stock: string;
-}
-
-interface ProductFormValues {
-  name: string;
-  description: string;
-  price: string;
-  categoryId: string;
-  image: string;
-  isFeatured: boolean;
-  isFlashSale: boolean;
-  variants: ProductVariantInput[];
-}
-
-interface EditProductFormValues {
-  name: string;
-  description: string;
-  price: string;
-  categoryId: string;
-  image: string;
-  isActive: boolean;
-  isFeatured: boolean;
-  isFlashSale: boolean;
-}
-
-interface AddVariantFormValues {
-  sku: string;
-  name: string;
-  size: string;
-  color: string;
-  imageUrl: string;
-  price: string;
-  stock: string;
-}
+type ProductFormValues = CreateProductFormValues;
+type AddVariantFormValues = ProductVariantFormValues;
 
 export default function AdminProductsPage() {
   const queryClient = useQueryClient();
@@ -90,6 +60,7 @@ export default function AdminProductsPage() {
   const [deleting, setDeleting] = useState(false);
 
   const productForm = useForm<ProductFormValues>({
+    resolver: zodResolver(createProductSchema),
     defaultValues: {
       name: '',
       description: '',
@@ -107,9 +78,12 @@ export default function AdminProductsPage() {
     name: 'variants',
   });
 
-  const editForm = useForm<EditProductFormValues>();
+  const editForm = useForm<EditProductFormValues>({
+    resolver: zodResolver(editProductSchema),
+  });
 
   const variantForm = useForm<AddVariantFormValues>({
+    resolver: zodResolver(productVariantSchema),
     defaultValues: {
       sku: '',
       name: '',
@@ -441,7 +415,7 @@ export default function AdminProductsPage() {
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={productForm.handleSubmit(handleCreateProduct)} className="mt-4 space-y-4">
+          <form noValidate onSubmit={productForm.handleSubmit(handleCreateProduct)} className="mt-4 space-y-4">
             <StatusAlert message={modalError} />
             <div className="space-y-1.5">
               <Label htmlFor="prod-name">Product Name</Label>
@@ -449,8 +423,13 @@ export default function AdminProductsPage() {
                 id="prod-name"
                 type="text"
                 placeholder="e.g. Classic Cotton Tee"
-                {...productForm.register('name', { required: true })}
+                {...productForm.register('name')}
               />
+              {productForm.formState.errors.name && (
+                <p className="text-xs text-red-600">
+                  {productForm.formState.errors.name.message}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -459,8 +438,13 @@ export default function AdminProductsPage() {
                 id="prod-desc"
                 rows={2}
                 placeholder="Product details..."
-                {...productForm.register('description', { required: true })}
+                {...productForm.register('description')}
               />
+              {productForm.formState.errors.description && (
+                <p className="text-xs text-red-600">
+                  {productForm.formState.errors.description.message}
+                </p>
+              )}
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -469,7 +453,7 @@ export default function AdminProductsPage() {
                 <Select
                   id="prod-category"
                   className="w-full"
-                  {...productForm.register('categoryId', { required: true })}
+                  {...productForm.register('categoryId')}
                 >
                   {categories.map((c) => (
                     <option key={c.id} value={String(c.id)}>
@@ -477,6 +461,11 @@ export default function AdminProductsPage() {
                     </option>
                   ))}
                 </Select>
+                {productForm.formState.errors.categoryId && (
+                  <p className="text-xs text-red-600">
+                    {productForm.formState.errors.categoryId.message}
+                  </p>
+                )}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="prod-price">Base Price (Rs.)</Label>
@@ -486,8 +475,13 @@ export default function AdminProductsPage() {
                   min={0}
                   step="0.01"
                   placeholder="499.00"
-                  {...productForm.register('price', { required: true, min: 0 })}
+                  {...productForm.register('price')}
                 />
+                {productForm.formState.errors.price && (
+                  <p className="text-xs text-red-600">
+                    {productForm.formState.errors.price.message}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -692,15 +686,18 @@ export default function AdminProductsPage() {
             <DialogDescription>Update product details and visibility.</DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={editForm.handleSubmit(handleUpdateProduct)} className="mt-4 space-y-4">
+          <form noValidate onSubmit={editForm.handleSubmit(handleUpdateProduct)} className="mt-4 space-y-4">
             <StatusAlert message={modalError} />
             <div className="space-y-1.5">
               <Label htmlFor="edit-prod-name">Product Name</Label>
               <Input
                 id="edit-prod-name"
                 type="text"
-                {...editForm.register('name', { required: true })}
+                {...editForm.register('name')}
               />
+              {editForm.formState.errors.name && (
+                <p className="text-xs text-red-600">{editForm.formState.errors.name.message}</p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -708,8 +705,13 @@ export default function AdminProductsPage() {
               <Textarea
                 id="edit-prod-desc"
                 rows={2}
-                {...editForm.register('description', { required: true })}
+                {...editForm.register('description')}
               />
+              {editForm.formState.errors.description && (
+                <p className="text-xs text-red-600">
+                  {editForm.formState.errors.description.message}
+                </p>
+              )}
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -718,7 +720,7 @@ export default function AdminProductsPage() {
                 <Select
                   id="edit-prod-category"
                   className="w-full"
-                  {...editForm.register('categoryId', { required: true })}
+                  {...editForm.register('categoryId')}
                 >
                   {categories.map((c) => (
                     <option key={c.id} value={String(c.id)}>
@@ -726,6 +728,11 @@ export default function AdminProductsPage() {
                     </option>
                   ))}
                 </Select>
+                {editForm.formState.errors.categoryId && (
+                  <p className="text-xs text-red-600">
+                    {editForm.formState.errors.categoryId.message}
+                  </p>
+                )}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="edit-prod-price">Base Price (Rs.)</Label>
@@ -734,8 +741,13 @@ export default function AdminProductsPage() {
                   type="number"
                   min={0}
                   step="0.01"
-                  {...editForm.register('price', { required: true, min: 0 })}
+                  {...editForm.register('price')}
                 />
+                {editForm.formState.errors.price && (
+                  <p className="text-xs text-red-600">
+                    {editForm.formState.errors.price.message}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -819,7 +831,7 @@ export default function AdminProductsPage() {
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={variantForm.handleSubmit(handleAddVariant)} className="mt-4 space-y-3">
+          <form noValidate onSubmit={variantForm.handleSubmit(handleAddVariant)} className="mt-4 space-y-3">
             <StatusAlert message={modalError} />
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
@@ -828,8 +840,13 @@ export default function AdminProductsPage() {
                   id="var-sku"
                   type="text"
                   placeholder="TEE-BLK-L"
-                  {...variantForm.register('sku', { required: true })}
+                  {...variantForm.register('sku')}
                 />
+                {variantForm.formState.errors.sku && (
+                  <p className="text-xs text-red-600">
+                    {variantForm.formState.errors.sku.message}
+                  </p>
+                )}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="var-name">Variant Name</Label>
@@ -837,8 +854,13 @@ export default function AdminProductsPage() {
                   id="var-name"
                   type="text"
                   placeholder="Large / Black"
-                  {...variantForm.register('name', { required: true })}
+                  {...variantForm.register('name')}
                 />
+                {variantForm.formState.errors.name && (
+                  <p className="text-xs text-red-600">
+                    {variantForm.formState.errors.name.message}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -866,8 +888,13 @@ export default function AdminProductsPage() {
                   type="number"
                   min={0}
                   step="0.01"
-                  {...variantForm.register('price', { required: true, min: 0 })}
+                  {...variantForm.register('price')}
                 />
+                {variantForm.formState.errors.price && (
+                  <p className="text-xs text-red-600">
+                    {variantForm.formState.errors.price.message}
+                  </p>
+                )}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="var-stock">Initial Stock</Label>
@@ -875,8 +902,13 @@ export default function AdminProductsPage() {
                   id="var-stock"
                   type="number"
                   min={0}
-                  {...variantForm.register('stock', { required: true, min: 0 })}
+                  {...variantForm.register('stock')}
                 />
+                {variantForm.formState.errors.stock && (
+                  <p className="text-xs text-red-600">
+                    {variantForm.formState.errors.stock.message}
+                  </p>
+                )}
               </div>
             </div>
 

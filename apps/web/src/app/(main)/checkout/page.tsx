@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { Banknote, CheckCircle2, CreditCard, MapPin } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
@@ -19,17 +20,12 @@ import {
   type Order,
   type PaymentMethodOption,
 } from '@/lib/orders';
+import {
+  checkoutSchema,
+  shippingAddressRequiredSchema,
+  type CheckoutFormValues,
+} from '@/schemas/order.schema';
 import { useCartStore } from '@/store/cart';
-
-interface CheckoutFormValues {
-  fullName: string;
-  phone: string;
-  street: string;
-  city: string;
-  state: string;
-  postalCode: string;
-  deliveryNotes: string;
-}
 
 export default function CheckoutPage() {
   return (
@@ -60,8 +56,10 @@ function CheckoutContent() {
   const {
     register,
     handleSubmit,
-    formState: { isSubmitting },
+    setError: setFieldError,
+    formState: { isSubmitting, errors },
   } = useForm<CheckoutFormValues>({
+    resolver: zodResolver(checkoutSchema),
     defaultValues: {
       fullName: '',
       phone: '',
@@ -94,6 +92,18 @@ function CheckoutContent() {
     if (items.length === 0) return;
 
     setError(null);
+    if (selectedAddressId === 'new') {
+      const parsed = shippingAddressRequiredSchema.safeParse(values);
+      if (!parsed.success) {
+        for (const issue of parsed.error.issues) {
+          const field = issue.path[0] as keyof CheckoutFormValues | undefined;
+          if (field) {
+            setFieldError(field, { message: issue.message });
+          }
+        }
+        return;
+      }
+    }
     try {
       const shippingAddressPayload = {
         fullName: values.fullName,
@@ -238,7 +248,7 @@ function CheckoutContent() {
             </Link>
           </div>
         ) : (
-          <form onSubmit={handleSubmit(onSubmit)} className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-3">
+          <form noValidate onSubmit={handleSubmit(onSubmit)} className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-3">
             <div className="space-y-6 lg:col-span-2">
               <section className="rounded-2xl border border-zinc-200 bg-white p-6">
                 <div className="flex items-center gap-2">
@@ -302,10 +312,11 @@ function CheckoutContent() {
                         id="checkout-fullName"
                         type="text"
                         placeholder="Enter your full name"
-                        {...register('fullName', {
-                          validate: (v) => selectedAddressId !== 'new' || v.trim().length > 0,
-                        })}
+                        {...register('fullName')}
                       />
+                      {errors.fullName && (
+                        <p className="text-xs text-red-600">{errors.fullName.message}</p>
+                      )}
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="checkout-phone">Phone Number</Label>
@@ -313,10 +324,11 @@ function CheckoutContent() {
                         id="checkout-phone"
                         type="tel"
                         placeholder="Enter your phone number"
-                        {...register('phone', {
-                          validate: (v) => selectedAddressId !== 'new' || v.trim().length > 0,
-                        })}
+                        {...register('phone')}
                       />
+                      {errors.phone && (
+                        <p className="text-xs text-red-600">{errors.phone.message}</p>
+                      )}
                     </div>
                     <div className="space-y-1.5 sm:col-span-2">
                       <Label htmlFor="checkout-street">Street Address</Label>
@@ -324,10 +336,11 @@ function CheckoutContent() {
                         id="checkout-street"
                         type="text"
                         placeholder="Enter your street address"
-                        {...register('street', {
-                          validate: (v) => selectedAddressId !== 'new' || v.trim().length > 0,
-                        })}
+                        {...register('street')}
                       />
+                      {errors.street && (
+                        <p className="text-xs text-red-600">{errors.street.message}</p>
+                      )}
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="checkout-city">City</Label>
@@ -335,10 +348,11 @@ function CheckoutContent() {
                         id="checkout-city"
                         type="text"
                         placeholder="Enter your city"
-                        {...register('city', {
-                          validate: (v) => selectedAddressId !== 'new' || v.trim().length > 0,
-                        })}
+                        {...register('city')}
                       />
+                      {errors.city && (
+                        <p className="text-xs text-red-600">{errors.city.message}</p>
+                      )}
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="checkout-state">State / Province</Label>
@@ -346,10 +360,11 @@ function CheckoutContent() {
                         id="checkout-state"
                         type="text"
                         placeholder="Enter your state / province"
-                        {...register('state', {
-                          validate: (v) => selectedAddressId !== 'new' || v.trim().length > 0,
-                        })}
+                        {...register('state')}
                       />
+                      {errors.state && (
+                        <p className="text-xs text-red-600">{errors.state.message}</p>
+                      )}
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="checkout-postalCode">Postal Code</Label>
@@ -357,10 +372,11 @@ function CheckoutContent() {
                         id="checkout-postalCode"
                         type="text"
                         placeholder="Enter your postal code"
-                        {...register('postalCode', {
-                          validate: (v) => selectedAddressId !== 'new' || v.trim().length > 0,
-                        })}
+                        {...register('postalCode')}
                       />
+                      {errors.postalCode && (
+                        <p className="text-xs text-red-600">{errors.postalCode.message}</p>
+                      )}
                     </div>
                   </div>
                 )}

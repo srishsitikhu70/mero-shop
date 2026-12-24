@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { Lock, Mail, User, UserPlus } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
@@ -11,13 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PasswordInput } from '@/components/ui/password-input';
-
-interface RegisterFormValues {
-  name: string;
-  email: string;
-  password: string;
-  confirmPassword: string;
-}
+import { registerSchema, type RegisterFormValues } from '@/schemas/auth.schema';
 
 export default function RegisterPage() {
   const { register: registerUser } = useAuth();
@@ -29,6 +24,7 @@ export default function RegisterPage() {
     handleSubmit,
     formState: { isSubmitting, errors },
   } = useForm<RegisterFormValues>({
+    resolver: zodResolver(registerSchema),
     defaultValues: {
       name: '',
       email: '',
@@ -65,7 +61,7 @@ export default function RegisterPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="name" className="inline-flex items-center gap-1.5">
                 <User className="h-3.5 w-3.5 text-zinc-500" />
@@ -88,7 +84,7 @@ export default function RegisterPage() {
                 id="email"
                 type="email"
                 placeholder="Enter your email"
-                {...register('email', { required: 'Email is required' })}
+                {...register('email')}
               />
               {errors.email && (
                 <p className="text-xs text-red-600">{errors.email.message}</p>
@@ -103,13 +99,7 @@ export default function RegisterPage() {
               <PasswordInput
                 id="password"
                 placeholder="Enter your password"
-                {...register('password', {
-                  required: 'Password is required',
-                  minLength: {
-                    value: 8,
-                    message: 'Password must be at least 8 characters',
-                  },
-                })}
+                {...register('password')}
               />
               {errors.password && (
                 <p className="text-xs text-red-600">{errors.password.message}</p>
@@ -124,11 +114,7 @@ export default function RegisterPage() {
               <PasswordInput
                 id="confirmPassword"
                 placeholder="Confirm your password"
-                {...register('confirmPassword', {
-                  required: 'Please confirm your password',
-                  validate: (value, formValues) =>
-                    value === formValues.password || 'Passwords do not match',
-                })}
+                {...register('confirmPassword')}
               />
               {errors.confirmPassword && (
                 <p className="text-xs text-red-600">{errors.confirmPassword.message}</p>

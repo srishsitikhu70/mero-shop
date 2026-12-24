@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { MapPin, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
@@ -18,22 +19,12 @@ import {
   updateProfile,
   type UserProfile,
 } from '@/lib/auth';
-
-interface ProfileFormValues {
-  name: string;
-  phone: string;
-}
-
-interface AddressFormValues {
-  label: string;
-  fullName: string;
-  phone: string;
-  street: string;
-  city: string;
-  state: string;
-  postalCode: string;
-  isDefault: boolean;
-}
+import {
+  addressSchema,
+  profileSchema,
+  type AddressFormValues,
+  type ProfileFormValues,
+} from '@/schemas/account.schema';
 
 function AccountContent() {
   const { user, refreshUser } = useAuth();
@@ -59,6 +50,7 @@ function AccountContent() {
   const setError = setMutationError;
 
   const profileForm = useForm<ProfileFormValues>({
+    resolver: zodResolver(profileSchema),
     defaultValues: { name: '', phone: '' },
     values: profileQuery.data
       ? {
@@ -69,6 +61,7 @@ function AccountContent() {
   });
 
   const addressForm = useForm<AddressFormValues>({
+    resolver: zodResolver(addressSchema),
     defaultValues: {
       label: 'Home',
       fullName: '',
@@ -158,6 +151,7 @@ function AccountContent() {
           </p>
 
           <form
+            noValidate
             onSubmit={profileForm.handleSubmit(handleSaveProfile)}
             className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3"
           >
@@ -255,45 +249,94 @@ function AccountContent() {
           )}
 
           <form
+            noValidate
             onSubmit={addressForm.handleSubmit(handleAddAddress)}
             className="mt-6 grid grid-cols-1 gap-3 border-t border-zinc-100 pt-6 sm:grid-cols-3"
           >
-            <Input
-              type="text"
-              placeholder="Label (e.g. Home, Office)"
-              {...addressForm.register('label', { required: true })}
-            />
-            <Input
-              type="text"
-              placeholder="Recipient full name"
-              {...addressForm.register('fullName', { required: true })}
-            />
-            <Input
-              type="tel"
-              placeholder="Delivery phone"
-              {...addressForm.register('phone', { required: true })}
-            />
-            <Input
-              type="text"
-              placeholder="Street address"
-              className="sm:col-span-2"
-              {...addressForm.register('street', { required: true })}
-            />
-            <Input
-              type="text"
-              placeholder="City"
-              {...addressForm.register('city', { required: true })}
-            />
-            <Input
-              type="text"
-              placeholder="State / Province"
-              {...addressForm.register('state', { required: true })}
-            />
-            <Input
-              type="text"
-              placeholder="Postal code"
-              {...addressForm.register('postalCode', { required: true })}
-            />
+            <div>
+              <Input
+                type="text"
+                placeholder="Label (e.g. Home, Office)"
+                {...addressForm.register('label')}
+              />
+              {addressForm.formState.errors.label && (
+                <p className="mt-1 text-xs text-red-600">
+                  {addressForm.formState.errors.label.message}
+                </p>
+              )}
+            </div>
+            <div>
+              <Input
+                type="text"
+                placeholder="Recipient full name"
+                {...addressForm.register('fullName')}
+              />
+              {addressForm.formState.errors.fullName && (
+                <p className="mt-1 text-xs text-red-600">
+                  {addressForm.formState.errors.fullName.message}
+                </p>
+              )}
+            </div>
+            <div>
+              <Input
+                type="tel"
+                placeholder="Delivery phone"
+                {...addressForm.register('phone')}
+              />
+              {addressForm.formState.errors.phone && (
+                <p className="mt-1 text-xs text-red-600">
+                  {addressForm.formState.errors.phone.message}
+                </p>
+              )}
+            </div>
+            <div className="sm:col-span-2">
+              <Input
+                type="text"
+                placeholder="Street address"
+                {...addressForm.register('street')}
+              />
+              {addressForm.formState.errors.street && (
+                <p className="mt-1 text-xs text-red-600">
+                  {addressForm.formState.errors.street.message}
+                </p>
+              )}
+            </div>
+            <div>
+              <Input
+                type="text"
+                placeholder="City"
+                {...addressForm.register('city')}
+              />
+              {addressForm.formState.errors.city && (
+                <p className="mt-1 text-xs text-red-600">
+                  {addressForm.formState.errors.city.message}
+                </p>
+              )}
+            </div>
+            <div>
+              <Input
+                type="text"
+                placeholder="State / Province"
+                {...addressForm.register('state')}
+              />
+              {addressForm.formState.errors.state && (
+                <p className="mt-1 text-xs text-red-600">
+                  {addressForm.formState.errors.state.message}
+                </p>
+              )}
+            </div>
+            <div>
+              <Input
+                type="text"
+                placeholder="Postal code"
+                {...addressForm.register('postalCode')}
+              />
+              {addressForm.formState.errors.postalCode && (
+                <p className="mt-1 text-xs text-red-600">
+                  {addressForm.formState.errors.postalCode.message}
+                </p>
+              )}
+            </div>
             <Label htmlFor="address-default" className="flex items-center gap-2 font-normal">
               <Checkbox
                 id="address-default"

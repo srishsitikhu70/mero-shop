@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm, useWatch } from 'react-hook-form';
 import { ArrowLeft, Banknote, CheckCircle2, MessageSquare, ShoppingBag } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import { QuantityStepper } from '@/components/QuantityStepper';
@@ -21,6 +23,7 @@ import {
   formatPrice,
   type ProductVariant,
 } from '@/lib/catalog';
+import { reviewSchema, type ReviewFormValues } from '@/schemas/review.schema';
 import { useCartStore } from '@/store/cart';
 
 function ProductDetailContent() {
@@ -41,12 +44,18 @@ function ProductDetailContent() {
     variantName: string;
   } | null>(null);
 
-  const [reviewRating, setReviewRating] = useState(5);
-  const [reviewAuthor, setReviewAuthor] = useState('');
-  const [reviewComment, setReviewComment] = useState('');
-  const [reviewSubmitting, setReviewSubmitting] = useState(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [reviewSuccess, setReviewSuccess] = useState<string | null>(null);
+
+  const reviewForm = useForm<ReviewFormValues>({
+    resolver: zodResolver(reviewSchema),
+    defaultValues: {
+      author: '',
+      rating: 5,
+      comment: '',
+    },
+  });
+  const reviewRating = useWatch({ control: reviewForm.control, name: 'rating' }) ?? 5;
 
   const productQuery = useQuery({
     queryKey: ['product', slug],
@@ -60,20 +69,20 @@ function ProductDetailContent() {
     enabled: Boolean(slug),
   });
 
-  async function handleSubmitReview(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleSubmitReview(values: ReviewFormValues) {
     setReviewError(null);
     setReviewSuccess(null);
-    setReviewSubmitting(true);
+    if (!user && values.author.trim().length === 0) {
+      reviewForm.setError('author', { message: 'Your name is required' });
+      return;
+    }
     try {
       await createProductReview(slug, {
-        author: user ? undefined : reviewAuthor.trim(),
-        rating: reviewRating,
-        comment: reviewComment.trim(),
+        author: user ? undefined : values.author.trim(),
+        rating: values.rating,
+        comment: values.comment.trim(),
       });
-      setReviewComment('');
-      setReviewAuthor('');
-      setReviewRating(5);
+      reviewForm.reset({ author: '', rating: 5, comment: '' });
       setReviewSuccess('Thank you! Your review has been posted.');
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['product', slug, 'reviews'] }),
@@ -81,8 +90,6 @@ function ProductDetailContent() {
       ]);
     } catch (err) {
       setReviewError(err instanceof Error ? err.message : 'Unable to submit review');
-    } finally {
-      setReviewSubmitting(false);
     }
   }
 
@@ -302,7 +309,7 @@ function ProductDetailContent() {
                 Share your star rating and comment about {product.name}.
               </p>
 
-              <form onSubmit={handleSubmitReview} className="mt-4 space-y-4">
+              <form noValidate onSubmit={reviewForm.handleSubmit(handleSubmitReview)} className="mt-4 space-y-4">
                 <StatusAlert message={reviewError} />
                 <StatusAlert message={reviewSuccess} variant="success" />
 
@@ -313,9 +320,14 @@ function ProductDetailContent() {
                       value={reviewRating}
                       size="lg"
                       interactive
-                      onChange={setReviewRating}
+                      onChange={(rating) => reviewForm.setValue('rating', rating)}
                     />
                   </div>
+                  {reviewForm.formState.errors.rating && (
+                    <p className="text-xs text-red-600">
+                      {reviewForm.formState.errors.rating.message}
+                    </p>
+                  )}
                 </div>
 
                 {!user && (
@@ -325,10 +337,13 @@ function ProductDetailContent() {
                       id="review-author"
                       type="text"
                       placeholder="Enter your name"
-                      required
-                      value={reviewAuthor}
-                      onChange={(e) => setReviewAuthor(e.target.value)}
+                      {...reviewForm.register('author')}
                     />
+                    {reviewForm.formState.errors.author && (
+                      <p className="text-xs text-red-600">
+                        {reviewForm.formState.errors.author.message}
+                      </p>
+                    )}
                   </div>
                 )}
 
@@ -338,15 +353,18 @@ function ProductDetailContent() {
                     id="review-comment"
                     rows={3}
                     placeholder="Enter your review comment"
-                    required
-                    value={reviewComment}
-                    onChange={(e) => setReviewComment(e.target.value)}
+                    {...reviewForm.register('comment')}
                   />
+                  {reviewForm.formState.errors.comment && (
+                    <p className="text-xs text-red-600">
+                      {reviewForm.formState.errors.comment.message}
+                    </p>
+                  )}
                 </div>
 
                 <Button
                   type="submit"
-                  loading={reviewSubmitting}
+                  loading={reviewForm.formState.isSubmitting}
                   loadingText="Posting..."
                   className="w-full"
                 >

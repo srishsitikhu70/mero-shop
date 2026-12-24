@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { Eye, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
@@ -29,21 +30,15 @@ import {
   listUsers,
   updateUserByAdmin,
   type AuthUser,
-  type Role,
 } from '@/lib/auth';
+import {
+  createUserSchema,
+  editUserSchema,
+  type CreateUserFormValues,
+  type EditUserFormValues,
+} from '@/schemas/user.schema';
 
-interface UserFormValues {
-  name: string;
-  email: string;
-  password: string;
-  role: Role;
-}
-
-interface EditUserFormValues {
-  name: string;
-  role: Role;
-  isActive: boolean;
-}
+type UserFormValues = CreateUserFormValues;
 
 export default function AdminUsersPage() {
   const { user: currentUser } = useAuth();
@@ -58,6 +53,7 @@ export default function AdminUsersPage() {
   const [deleting, setDeleting] = useState(false);
 
   const userForm = useForm<UserFormValues>({
+    resolver: zodResolver(createUserSchema),
     defaultValues: {
       name: '',
       email: '',
@@ -66,7 +62,9 @@ export default function AdminUsersPage() {
     },
   });
 
-  const editForm = useForm<EditUserFormValues>();
+  const editForm = useForm<EditUserFormValues>({
+    resolver: zodResolver(editUserSchema),
+  });
 
   const usersQuery = useQuery({
     queryKey: ['admin', 'users'],
@@ -315,7 +313,7 @@ export default function AdminUsersPage() {
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={userForm.handleSubmit(handleCreateUser)} className="mt-4 space-y-4">
+          <form noValidate onSubmit={userForm.handleSubmit(handleCreateUser)} className="mt-4 space-y-4">
             <StatusAlert message={modalError} />
             <div className="space-y-1.5">
               <Label htmlFor="user-name">Full Name</Label>
@@ -325,6 +323,9 @@ export default function AdminUsersPage() {
                 placeholder="Enter full name"
                 {...userForm.register('name')}
               />
+              {userForm.formState.errors.name && (
+                <p className="text-xs text-red-600">{userForm.formState.errors.name.message}</p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -333,8 +334,11 @@ export default function AdminUsersPage() {
                 id="user-email"
                 type="email"
                 placeholder="Enter email address"
-                {...userForm.register('email', { required: true })}
+                {...userForm.register('email')}
               />
+              {userForm.formState.errors.email && (
+                <p className="text-xs text-red-600">{userForm.formState.errors.email.message}</p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -342,8 +346,13 @@ export default function AdminUsersPage() {
               <PasswordInput
                 id="user-password"
                 placeholder="Enter your password"
-                {...userForm.register('password', { required: true, minLength: 8 })}
+                {...userForm.register('password')}
               />
+              {userForm.formState.errors.password && (
+                <p className="text-xs text-red-600">
+                  {userForm.formState.errors.password.message}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -351,7 +360,7 @@ export default function AdminUsersPage() {
               <Select
                 id="user-role"
                 className="w-full"
-                {...userForm.register('role', { required: true })}
+                {...userForm.register('role')}
                 disabled={roles.length === 0 || currentUser?.id === editingUser?.id}
               >
                 {roles.map((r) => (
@@ -360,6 +369,9 @@ export default function AdminUsersPage() {
                   </option>
                 ))}
               </Select>
+              {userForm.formState.errors.role && (
+                <p className="text-xs text-red-600">{userForm.formState.errors.role.message}</p>
+              )}
             </div>
 
             <DialogFooter>
@@ -393,11 +405,14 @@ export default function AdminUsersPage() {
             <DialogDescription>{editingUser?.email}</DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={editForm.handleSubmit(handleUpdateUser)} className="mt-4 space-y-4">
+          <form noValidate onSubmit={editForm.handleSubmit(handleUpdateUser)} className="mt-4 space-y-4">
             <StatusAlert message={modalError} />
             <div className="space-y-1.5">
               <Label htmlFor="edit-user-name">Full Name</Label>
               <Input id="edit-user-name" type="text" {...editForm.register('name')} />
+              {editForm.formState.errors.name && (
+                <p className="text-xs text-red-600">{editForm.formState.errors.name.message}</p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -405,7 +420,7 @@ export default function AdminUsersPage() {
               <Select
                 id="edit-user-role"
                 className="w-full"
-                {...editForm.register('role', { required: true })}
+                {...editForm.register('role')}
                 disabled={roles.length === 0 || currentUser?.id === editingUser?.id}
               >
                 {roles.map((r) => (
@@ -414,6 +429,9 @@ export default function AdminUsersPage() {
                   </option>
                 ))}
               </Select>
+              {editForm.formState.errors.role && (
+                <p className="text-xs text-red-600">{editForm.formState.errors.role.message}</p>
+              )}
             </div>
 
             <Label htmlFor="edit-user-active" className="flex items-center gap-2 font-normal">
