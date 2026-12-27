@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { AuthProvider } from "@/components/AuthProvider";
 import { QueryProvider } from "@/components/QueryProvider";
+import { StoreSettingsProvider } from "@/components/StoreSettingsProvider";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import { fetchStoreSettingsServer } from "@/lib/settings";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -15,17 +17,22 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
-  title: "Mero Shop",
-  description: "Mero Shop storefront and management portals",
-  icons: {
-    icon: "/logo.svg",
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await fetchStoreSettingsServer();
+  return {
+    title: settings.storeName,
+    description: settings.storeDescription,
+    icons: {
+      icon: settings.logoUrl || "/logo.svg",
+    },
+  };
+}
 
 const THEME_INIT_SCRIPT = `(function(){try{var isAdmin=location.pathname.indexOf('/admin')===0;var key=isAdmin?'mero_shop_theme_admin':'mero_shop_theme_storefront';var t=localStorage.getItem(key)||'system';var dark=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',dark);document.documentElement.style.colorScheme=dark?'dark':'light';}catch(e){}})();`;
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const initialSettings = await fetchStoreSettingsServer();
+
   return (
     <html
       lang="en"
@@ -38,7 +45,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <ThemeProvider>
           <QueryProvider>
-            <AuthProvider>{children}</AuthProvider>
+            <StoreSettingsProvider initialSettings={initialSettings}>
+              <AuthProvider>{children}</AuthProvider>
+            </StoreSettingsProvider>
           </QueryProvider>
         </ThemeProvider>
       </body>

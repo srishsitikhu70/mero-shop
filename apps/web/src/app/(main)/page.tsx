@@ -10,12 +10,14 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  FolderTree,
   ShieldCheck,
   Sparkles,
   Truck,
   Zap,
 } from 'lucide-react';
 import { ProductCard } from '@/components/ProductCard';
+import { useStoreSettings } from '@/components/StoreSettingsProvider';
 import { fetchCategories, fetchProducts, formatPrice } from '@/lib/catalog';
 
 function getRemaining24hSeconds(): number {
@@ -37,6 +39,7 @@ function formatCountdown(totalSeconds: number) {
 }
 
 export default function HomePage() {
+  const { storeName, storeDescription } = useStoreSettings();
   const [slideIndex, setSlideIndex] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState<number>(0);
 
@@ -270,8 +273,8 @@ export default function HomePage() {
               Everyday essentials, delivered to your door.
             </h1>
             <p className="mt-4 text-base leading-7 text-zinc-600">
-              Explore curated electronics, organic apparel, and minimalist home goods on Mero Shop.
-              Inspect your order first and pay securely with Cash on Delivery.
+              {storeDescription ||
+                `Explore curated electronics, organic apparel, and minimalist home goods on ${storeName}.`}
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
@@ -338,15 +341,38 @@ export default function HomePage() {
               <Link
                 key={cat.id}
                 href={`/products?category=${cat.slug}`}
-                className="group relative overflow-hidden rounded-2xl border border-zinc-200 bg-white p-6 transition hover:border-zinc-300 hover:shadow-md"
+                className="group relative flex flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white transition hover:border-zinc-300 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900"
               >
-                <h3 className="text-lg font-semibold text-zinc-900 group-hover:underline">
-                  {cat.name}
-                </h3>
-                <p className="mt-1 text-sm text-zinc-600">{cat.description}</p>
-                <p className="mt-4 text-xs font-medium uppercase tracking-wide text-zinc-500">
-                  {cat._count?.products ?? 0} products
-                </p>
+                <div className="relative aspect-[16/9] w-full overflow-hidden bg-zinc-100 dark:bg-zinc-800">
+                  {cat.imageUrl ? (
+                    <Image
+                      src={cat.imageUrl}
+                      alt={cat.name}
+                      fill
+                      sizes="(max-width: 640px) 100vw, 33vw"
+                      className="object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-zinc-400">
+                      <FolderTree className="h-8 w-8" />
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-1 flex-col justify-between p-5">
+                  <div>
+                    <h3 className="text-lg font-semibold text-zinc-900 group-hover:underline dark:text-zinc-100">
+                      {cat.name}
+                    </h3>
+                    {cat.description && (
+                      <p className="mt-1 line-clamp-2 text-sm text-zinc-600 dark:text-zinc-400">
+                        {cat.description}
+                      </p>
+                    )}
+                  </div>
+                  <p className="mt-4 text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+                    {cat._count?.products ?? 0} products
+                  </p>
+                </div>
               </Link>
             ))}
           </div>

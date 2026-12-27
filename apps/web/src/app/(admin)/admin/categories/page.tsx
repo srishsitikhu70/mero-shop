@@ -1,10 +1,11 @@
 'use client';
 
+import Image from 'next/image';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
-import { Eye, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Eye, FolderTree, Pencil, Plus, Trash2 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ImageUploadField } from '@/components/ImageUploadField';
 import { StatusAlert } from '@/components/StatusAlert';
@@ -155,17 +156,35 @@ export default function AdminCategoriesPage() {
             <table className="w-full text-left text-sm">
               <thead className="border-b border-zinc-200 text-xs uppercase text-zinc-500">
                 <tr>
-                  <th className="py-2 pr-4">Name</th>
-                  <th className="py-2 pr-4">Slug</th>
-                  <th className="py-2 pr-4">Description</th>
-                  <th className="py-2 pr-4">Products</th>
-                  <th className="py-2 text-right">Actions</th>
+                  <th className="whitespace-nowrap py-2 pr-4">Image</th>
+                  <th className="whitespace-nowrap py-2 pr-4">Name</th>
+                  <th className="whitespace-nowrap py-2 pr-4">Slug</th>
+                  <th className="whitespace-nowrap py-2 pr-4">Description</th>
+                  <th className="whitespace-nowrap py-2 pr-4">Products</th>
+                  <th className="whitespace-nowrap py-2 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100">
                 {categories.map((cat) => (
                   <tr key={cat.id}>
-                    <td className="py-3 pr-4 font-medium text-zinc-900">{cat.name}</td>
+                    <td className="py-3 pr-4">
+                      {cat.imageUrl ? (
+                        <Image
+                          src={cat.imageUrl}
+                          alt={cat.name}
+                          width={40}
+                          height={40}
+                          className="h-10 w-10 rounded-lg object-cover"
+                        />
+                      ) : (
+                        <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-100 text-zinc-400 dark:bg-zinc-800">
+                          <FolderTree className="h-4 w-4" />
+                        </span>
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap py-3 pr-4 font-medium text-zinc-900">
+                      {cat.name}
+                    </td>
                     <td className="py-3 pr-4 font-mono text-xs text-zinc-500">{cat.slug}</td>
                     <td className="py-3 pr-4 text-zinc-600">{cat.description ?? '—'}</td>
                     <td className="py-3 pr-4 text-zinc-700">{cat._count?.products ?? 0}</td>
@@ -223,6 +242,17 @@ export default function AdminCategoriesPage() {
 
           {viewingCategory && (
             <div className="mt-4 space-y-3 text-sm">
+              {viewingCategory.imageUrl && (
+                <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-800">
+                  <Image
+                    src={viewingCategory.imageUrl}
+                    alt={viewingCategory.name}
+                    fill
+                    sizes="(max-width: 640px) 100vw, 480px"
+                    className="object-cover"
+                  />
+                </div>
+              )}
               <div>
                 <p className="text-xs font-medium uppercase text-zinc-500">Description</p>
                 <p className="mt-1 text-zinc-700">{viewingCategory.description ?? '—'}</p>
@@ -231,14 +261,6 @@ export default function AdminCategoriesPage() {
                 <p className="text-xs font-medium uppercase text-zinc-500">Products</p>
                 <p className="mt-1 text-zinc-900">{viewingCategory._count?.products ?? 0}</p>
               </div>
-              {viewingCategory.imageUrl && (
-                <div>
-                  <p className="text-xs font-medium uppercase text-zinc-500">Image URL</p>
-                  <p className="mt-1 break-all text-xs text-zinc-600">
-                    {viewingCategory.imageUrl}
-                  </p>
-                </div>
-              )}
             </div>
           )}
 

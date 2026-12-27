@@ -77,3 +77,8 @@ export type RolePermission = Prisma.RolePermissionModel
  * 
  */
 export type Review = Prisma.ReviewModel
+/**
+ * Model StoreSetting
+ * 
+ */
+export type StoreSetting = Prisma.StoreSettingModel

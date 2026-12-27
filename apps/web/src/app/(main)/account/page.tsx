@@ -4,11 +4,19 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { MapPin, Plus, Trash2 } from 'lucide-react';
+import { MapPin, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import { RoleGuard } from '@/components/RoleGuard';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -32,6 +40,7 @@ function AccountContent() {
 
   const [message, setMessage] = useState<string | null>(null);
   const [mutationError, setMutationError] = useState<string | null>(null);
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
 
   const profileQuery = useQuery({
     queryKey: ['user', 'profile'],
@@ -81,6 +90,7 @@ function AccountContent() {
       const updated = await updateProfile({ name: values.name, phone: values.phone });
       queryClient.setQueryData<UserProfile>(['user', 'profile'], updated);
       await refreshUser();
+      setEditProfileOpen(false);
       setMessage('Profile updated.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update profile');
@@ -144,50 +154,118 @@ function AccountContent() {
         )}
 
         <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
-          <h1 className="text-xl font-semibold text-zinc-900">Profile</h1>
-          <p className="mt-1 text-sm text-zinc-600">
-            Signed in as <span className="font-medium text-zinc-900">{user?.email}</span> (
-            {user?.role})
-          </p>
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h1 className="text-xl font-semibold text-zinc-900">Profile</h1>
+              <p className="mt-1 text-sm text-zinc-600">
+                Signed in as{' '}
+                <span className="font-medium text-zinc-900">
+                  {user?.role === 'CUSTOMER'
+                    ? profileQuery.data?.name || user?.name || user?.email
+                    : user?.email}
+                </span>{' '}
+                ({user?.role})
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setError(null);
+                setMessage(null);
+                profileForm.reset({
+                  name: profileQuery.data?.name ?? user?.name ?? '',
+                  phone: profileQuery.data?.phone ?? user?.phone ?? '',
+                });
+                setEditProfileOpen(true);
+              }}
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              Edit Profile
+            </Button>
+          </div>
 
-          <form
-            noValidate
-            onSubmit={profileForm.handleSubmit(handleSaveProfile)}
-            className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3"
-          >
-            <div className="space-y-1.5">
-              <Label htmlFor="profile-name" className="text-xs uppercase tracking-wide text-zinc-500">
+          <dl className="mt-5 grid grid-cols-1 gap-4 border-t border-zinc-100 pt-5 sm:grid-cols-2">
+            <div>
+              <dt className="text-xs font-medium uppercase tracking-wide text-zinc-500">
                 Full name
-              </Label>
-              <Input
-                id="profile-name"
-                type="text"
-                placeholder="Your name"
-                {...profileForm.register('name')}
-              />
+              </dt>
+              <dd className="mt-1 text-sm font-medium text-zinc-900">
+                {profileQuery.data?.name || user?.name || '—'}
+              </dd>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="profile-phone" className="text-xs uppercase tracking-wide text-zinc-500">
-                Phone
-              </Label>
-              <Input
-                id="profile-phone"
-                type="tel"
-                placeholder="+977 98..."
-                {...profileForm.register('phone')}
-              />
+            <div>
+              <dt className="text-xs font-medium uppercase tracking-wide text-zinc-500">Phone</dt>
+              <dd className="mt-1 text-sm font-medium text-zinc-900">
+                {profileQuery.data?.phone || user?.phone || '—'}
+              </dd>
             </div>
-            <div className="flex items-end">
-              <Button
-                type="submit"
-                disabled={profileForm.formState.isSubmitting}
-                className="w-full sm:w-auto"
-              >
-                {profileForm.formState.isSubmitting ? 'Saving...' : 'Save profile'}
-              </Button>
-            </div>
-          </form>
+          </dl>
         </section>
+
+        <Dialog open={editProfileOpen} onOpenChange={setEditProfileOpen}>
+          <DialogContent onClose={() => setEditProfileOpen(false)}>
+            <DialogHeader>
+              <DialogTitle>Edit Profile</DialogTitle>
+              <DialogDescription>
+                Update your display name and phone number for{' '}
+                {user?.role === 'CUSTOMER'
+                  ? profileQuery.data?.name || user?.name || user?.email
+                  : user?.email}
+                .
+              </DialogDescription>
+            </DialogHeader>
+
+            <form
+              noValidate
+              onSubmit={profileForm.handleSubmit(handleSaveProfile)}
+              className="mt-4 space-y-4"
+            >
+              <div className="space-y-1.5">
+                <Label htmlFor="profile-name">Full name</Label>
+                <Input
+                  id="profile-name"
+                  type="text"
+                  placeholder="Your name"
+                  {...profileForm.register('name')}
+                />
+                {profileForm.formState.errors.name && (
+                  <p className="text-xs text-red-600">
+                    {profileForm.formState.errors.name.message}
+                  </p>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="profile-phone">Phone</Label>
+                <Input
+                  id="profile-phone"
+                  type="tel"
+                  placeholder="+977 98..."
+                  {...profileForm.register('phone')}
+                />
+                {profileForm.formState.errors.phone && (
+                  <p className="text-xs text-red-600">
+                    {profileForm.formState.errors.phone.message}
+                  </p>
+                )}
+              </div>
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setEditProfileOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={profileForm.formState.isSubmitting}>
+                  {profileForm.formState.isSubmitting ? 'Saving...' : 'Save profile'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
 
         <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
           <div className="flex items-center gap-2">

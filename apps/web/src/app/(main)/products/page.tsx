@@ -1,11 +1,13 @@
 'use client';
 
+import Image from 'next/image';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Loader2, Search, SlidersHorizontal, X } from 'lucide-react';
+import { FolderTree, Loader2, Search, SlidersHorizontal, X } from 'lucide-react';
 import { ProductCard } from '@/components/ProductCard';
 import { StarRating } from '@/components/StarRating';
+import { useStoreSettings } from '@/components/StoreSettingsProvider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,6 +27,7 @@ function normalizeSort(raw: string | null): ProductSort {
 }
 
 function CatalogContent() {
+  const { storeName } = useStoreSettings();
   const searchParams = useSearchParams();
   const router = useRouter();
 
@@ -200,7 +203,7 @@ function CatalogContent() {
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-emerald-600">
-                Mero Shop Storefront
+                {storeName} Storefront
               </p>
               <h1 className="mt-1 text-3xl font-bold tracking-tight text-zinc-900 sm:text-4xl">
                 Explore Our Products
@@ -418,20 +421,35 @@ function CatalogContent() {
                   {categories.map((cat) => (
                     <label
                       key={cat.id}
-                      className="flex cursor-pointer items-center justify-between rounded-lg border border-zinc-200 px-3 py-2 text-sm"
+                      className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-800"
                     >
-                      <span className="flex items-center gap-2.5 font-medium text-zinc-900">
+                      <span className="flex min-w-0 items-center gap-2.5 font-medium text-zinc-900 dark:text-zinc-100">
                         <input
                           type="radio"
                           name="filter-category"
                           checked={draftCategory === cat.slug}
                           onChange={() => setDraftCategory(cat.slug)}
-                          className="h-4 w-4 accent-zinc-900"
+                          className="h-4 w-4 shrink-0 accent-zinc-900"
                         />
-                        {cat.name}
+                        {cat.imageUrl ? (
+                          <Image
+                            src={cat.imageUrl}
+                            alt={cat.name}
+                            width={32}
+                            height={32}
+                            className="h-8 w-8 shrink-0 rounded-md object-cover"
+                          />
+                        ) : (
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-zinc-100 text-zinc-400 dark:bg-zinc-800">
+                            <FolderTree className="h-4 w-4" />
+                          </span>
+                        )}
+                        <span className="truncate">{cat.name}</span>
                       </span>
                       {cat._count?.products !== undefined && (
-                        <span className="text-xs text-zinc-500">{cat._count.products}</span>
+                        <span className="shrink-0 text-xs text-zinc-500">
+                          {cat._count.products}
+                        </span>
                       )}
                     </label>
                   ))}

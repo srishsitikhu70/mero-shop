@@ -1,30 +1,35 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { CheckCircle2, Mail, MapPin, MessageSquare, Phone } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Loader2,
+  Mail,
+  MapPin,
+  MessageSquare,
+  Phone,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { api } from '@/lib/api';
 import { fetchProducts } from '@/lib/catalog';
 import { contactSchema, type ContactFormValues } from '@/schemas/contact.schema';
 
-export default function ContactPage() {
-  const [submitted, setSubmitted] = useState<ContactFormValues | null>(null);
+interface ContactResponse {
+  success: boolean;
+  message: string;
+}
 
-  const mailtoHref = submitted
-    ? `mailto:support@meroshop.com?subject=${encodeURIComponent(
-        submitted.subject,
-      )}&body=${encodeURIComponent(
-        `Name: ${submitted.name}\nEmail: ${submitted.email}${
-          submitted.productSlug ? `\nProduct: ${submitted.productSlug}` : ''
-        }\n\n${submitted.message}`,
-      )}`
-    : '';
+export default function ContactPage() {
+  const [sentMessage, setSentMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const productsQuery = useQuery({
     queryKey: ['products', { limit: 50 }],
@@ -44,9 +49,26 @@ export default function ContactPage() {
     },
   });
 
+  const sendMutation = useMutation({
+    mutationFn: async (values: ContactFormValues) => {
+      const { data } = await api.post<ContactResponse>('/contact', values);
+      return data;
+    },
+    onSuccess: (data) => {
+      setErrorMessage(null);
+      setSentMessage(data.message || 'Your inquiry has been sent. We will get back to you soon.');
+      form.reset();
+    },
+    onError: (err) => {
+      setErrorMessage(
+        err instanceof Error ? err.message : 'Could not send your message right now.',
+      );
+    },
+  });
+
   function onSubmit(values: ContactFormValues) {
-    setSubmitted(values);
-    form.reset();
+    setErrorMessage(null);
+    sendMutation.mutate(values);
   }
 
   return (
@@ -71,7 +93,7 @@ export default function ContactPage() {
                   <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
                     Email Support
                   </p>
-                  <p className="text-sm font-medium text-zinc-900">support@meroshop.com</p>
+                  <p className="text-sm font-medium text-zinc-900">rambaka46@gmail.com</p>
                 </div>
               </div>
             </div>
@@ -102,24 +124,14 @@ export default function ContactPage() {
           </div>
 
           <div className="rounded-2xl border border-zinc-200 bg-white p-6 lg:col-span-2">
-            {submitted ? (
+            {sentMessage ? (
               <div className="space-y-4 py-6 text-center">
                 <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" />
-                <h2 className="text-xl font-semibold text-zinc-900">Inquiry Draft Ready</h2>
-                <p className="mx-auto max-w-md text-sm text-zinc-600">
-                  Direct email delivery is not configured on the server yet. Click below to open
-                  your message in your email app and send it to{' '}
-                  <span className="font-medium text-zinc-900">support@meroshop.com</span>.
-                </p>
-                <div className="flex flex-wrap justify-center gap-3 pt-2">
-                  <a
-                    href={mailtoHref}
-                    className="inline-flex items-center rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
-                  >
-                    Open Email Draft
-                  </a>
-                  <Button type="button" variant="outline" onClick={() => setSubmitted(null)}>
-                    Edit / New Message
+                <h2 className="text-xl font-semibold text-zinc-900">Inquiry Sent</h2>
+                <p className="mx-auto max-w-md text-sm text-zinc-600">{sentMessage}</p>
+                <div className="pt-2">
+                  <Button type="button" variant="outline" onClick={() => setSentMessage(null)}>
+                    Send Another Message
                   </Button>
                 </div>
               </div>
@@ -129,6 +141,13 @@ export default function ContactPage() {
                   <MessageSquare className="h-5 w-5 text-zinc-700" />
                   <h2 className="text-base font-semibold text-zinc-900">Product Inquiry Form</h2>
                 </div>
+
+                {errorMessage && (
+                  <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{errorMessage}</span>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
@@ -200,8 +219,20 @@ export default function ContactPage() {
                   )}
                 </div>
 
-                <Button type="submit" size="lg" className="w-full sm:w-auto">
-                  Send Inquiry
+                <Button
+                  type="submit"
+                  size="lg"
+                  disabled={sendMutation.isPending}
+                  className="w-full sm:w-auto"
+                >
+                  {sendMutation.isPending ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Sending...
+                    </>
+                  ) : (
+                    'Send Inquiry'
+                  )}
                 </Button>
               </form>
             )}

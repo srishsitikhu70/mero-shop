@@ -216,3 +216,11 @@ model Review {
   @@index([productId])
   @@index([rating])
 }
+
+model StoreSetting {
+  id               Int      @id @default(1)
+  storeName        String   @default("Mero Shop")
+  storeDescription String   @default("Your everyday online storefront built for Nepal — straightforward pricing in Nepalese Rupees, reliable delivery, and flexible checkout.")
+  logoUrl          String?
+  updatedAt        DateTime @updatedAt
+}

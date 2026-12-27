@@ -7,6 +7,7 @@ import {
   FolderTree,
   LayoutDashboard,
   Package,
+  Settings,
   Shield,
   ShoppingCart,
   UserCheck,
@@ -41,6 +42,7 @@ const NAV_GROUPS: NavGroup[] = [
         permission: 'dashboard:read',
       },
       { href: '/admin/orders', label: 'Orders', icon: ShoppingCart, permission: 'orders:read' },
+      { href: '/admin/settings', label: 'Branding', icon: Settings, permission: 'roles:write' },
     ],
   },
   {

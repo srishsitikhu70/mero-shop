@@ -159,7 +159,9 @@ export default function AdminOrdersPage() {
                       {order.orderNumber}
                     </td>
                     <td className="py-3 pr-4 text-zinc-700">
-                      {order.user?.email ?? `${order.shippingAddress.fullName} (Guest)`}
+                      {order.user
+                        ? order.user.name || order.user.email
+                        : `${order.shippingAddress.fullName} (Guest)`}
                     </td>
                     <td className="whitespace-nowrap py-3 pr-4 font-semibold text-zinc-900">
                       <FormatCurrency value={order.total} />
