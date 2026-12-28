@@ -5,6 +5,8 @@ import { useParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Banknote, CheckCircle2, CreditCard } from 'lucide-react';
+import { Loader } from '@/components/Loader';
+import { OrderListSkeleton } from '@/components/ui/skeleton';
 import { RoleGuard } from '@/components/RoleGuard';
 import { formatPrice } from '@/lib/catalog';
 import { getOrderById } from '@/lib/orders';
@@ -33,7 +35,7 @@ function OrderDetailContent() {
     <div className="bg-zinc-50">
       <main className="mx-auto max-w-4xl px-6 py-8">
         {loading ? (
-          <p className="text-sm text-zinc-500">Loading order confirmation...</p>
+          <OrderListSkeleton count={1} />
         ) : error || !order ? (
           <div className="rounded-2xl border border-red-200 bg-white p-8 text-center">
             <p className="text-base font-medium text-zinc-900">{error ?? 'Order not found'}</p>
@@ -146,11 +148,7 @@ export default function OrderDetailPage() {
   return (
     <RoleGuard allowedRoles={['CUSTOMER', 'STAFF', 'ADMIN']}>
       <Suspense
-        fallback={
-          <div className="flex min-h-screen items-center justify-center bg-zinc-50 text-sm text-zinc-500">
-            Loading order...
-          </div>
-        }
+        fallback={<Loader fullScreen label="Loading order..." />}
       >
         <OrderDetailContent />
       </Suspense>

@@ -1,39 +1,18 @@
 'use client';
 
 import Link from 'next/link';
-import { type FormEvent, useState, useSyncExternalStore } from 'react';
+import { type FormEvent, useEffect, useState, useSyncExternalStore } from 'react';
 import {
   ArrowUp,
   ArrowUpRight,
-  Banknote,
   CheckCircle2,
   MapPin,
   Send,
-  ShieldCheck,
-  Truck,
 } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { useStoreSettings } from '@/components/StoreSettingsProvider';
 
 const emptySubscribe = () => () => {};
-
-const TRUST_ITEMS = [
-  {
-    icon: Truck,
-    title: 'Fast Dispatch',
-    description: 'Reliable doorstep delivery across Nepal.',
-  },
-  {
-    icon: Banknote,
-    title: 'Cash on Delivery',
-    description: 'Pay safely when your order arrives.',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'PayBridge Ready',
-    description: 'Protected online checkout in Rs.',
-  },
-] as const;
 
 const FOOTER_COLUMNS = [
   {
@@ -71,6 +50,16 @@ export function CustomerFooter() {
   );
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
+  const [showBackToTop, setShowBackToTop] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => {
+      setShowBackToTop(window.scrollY > 300);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const handleSubscribe = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -107,45 +96,8 @@ export function CustomerFooter() {
       />
 
       <div className="relative mx-auto max-w-6xl px-6 pt-12">
-        {/* Bento trust strip + back to top */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {TRUST_ITEMS.map(({ icon: Icon, title, description }) => (
-            <div
-              key={title}
-              className="group flex items-start gap-3.5 rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-4 backdrop-blur-sm transition-colors hover:border-emerald-500/40 hover:bg-zinc-900"
-            >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-500/20 bg-emerald-500/10 text-emerald-400 transition-transform group-hover:scale-105">
-                <Icon className="h-4 w-4" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-zinc-100">{title}</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-zinc-400">
-                  {description}
-                </p>
-              </div>
-            </div>
-          ))}
-
-          <button
-            type="button"
-            onClick={scrollToTop}
-            aria-label="Back to top"
-            className="group flex items-center justify-between gap-3 rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-4 text-left backdrop-blur-sm transition-all hover:border-emerald-500/50 hover:bg-zinc-900"
-          >
-            <div>
-              <p className="text-sm font-semibold text-zinc-100">Back to top</p>
-              <p className="mt-0.5 text-xs text-zinc-400">
-                Jump up to browse more
-              </p>
-            </div>
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800 text-zinc-200 transition-all group-hover:-translate-y-0.5 group-hover:border-emerald-500/50 group-hover:bg-emerald-500 group-hover:text-zinc-950">
-              <ArrowUp className="h-4 w-4" />
-            </span>
-          </button>
-        </div>
-
         {/* Main editorial grid */}
-        <div className="mt-12 grid grid-cols-1 gap-10 border-t border-zinc-800/80 pt-10 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
           {/* Brand column */}
           <div className="space-y-5 lg:col-span-4">
             <div className="flex flex-wrap items-center gap-3">
@@ -263,6 +215,16 @@ export function CustomerFooter() {
           </span>
         </div>
       </div>
+      {showBackToTop && (
+        <button
+          type="button"
+          onClick={scrollToTop}
+          aria-label="Back to top"
+          className="fixed bottom-6 right-6 z-40 inline-flex h-11 w-11 items-center justify-center rounded-full border border-zinc-700 bg-zinc-900 text-zinc-100 shadow-lg transition-all hover:-translate-y-0.5 hover:border-emerald-500/60 hover:bg-emerald-500 hover:text-zinc-950"
+        >
+          <ArrowUp className="h-4 w-4" />
+        </button>
+      )}
     </footer>
   );
 }

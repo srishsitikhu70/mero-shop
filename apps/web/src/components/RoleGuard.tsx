@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
 import { useAuth } from '@/components/AuthProvider';
+import { Loader } from '@/components/Loader';
 import { getRoleHomePath, type Role } from '@/lib/auth';
 
 interface RoleGuardProps {
@@ -27,11 +28,7 @@ export function RoleGuard({
   }, [loading, user, router]);
 
   if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-zinc-50 text-sm text-zinc-600">
-        Loading session...
-      </div>
-    );
+    return <Loader fullScreen label="Loading session..." />;
   }
 
   if (!user) {

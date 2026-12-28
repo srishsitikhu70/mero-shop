@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useStoreSettings } from '@/components/StoreSettingsProvider';
 import { cn } from '@/lib/utils';
 
@@ -13,9 +14,9 @@ interface BrandLogoProps {
 }
 
 const SIZE_MAP = {
-  sm: { icon: 'h-6 w-6', text: 'text-base' },
-  md: { icon: 'h-7 w-7', text: 'text-lg' },
-  lg: { icon: 'h-9 w-9', text: 'text-xl' },
+  sm: { icon: 'h-6 w-6', px: 24, text: 'text-base' },
+  md: { icon: 'h-7 w-7', px: 28, text: 'text-lg' },
+  lg: { icon: 'h-9 w-9', px: 36, text: 'text-xl' },
 } as const;
 
 export function BrandLogo({
@@ -29,15 +30,16 @@ export function BrandLogo({
   const settings = useStoreSettings();
   const displayName = (name ?? settings.storeName).trim() || 'Mero Shop';
   const displayLogoUrl = logoUrl !== undefined ? logoUrl : settings.logoUrl;
-  const { icon, text } = SIZE_MAP[size];
+  const { icon, px, text } = SIZE_MAP[size];
 
   return (
     <span className={cn('inline-flex items-center gap-2', className)}>
       {displayLogoUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
+        <Image
           src={displayLogoUrl}
           alt={displayName}
+          width={px}
+          height={px}
           className={cn(icon, 'shrink-0 rounded-lg object-contain')}
         />
       ) : (

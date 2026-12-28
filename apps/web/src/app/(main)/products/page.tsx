@@ -5,6 +5,7 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { FolderTree, Loader2, Search, SlidersHorizontal, X } from 'lucide-react';
+import { Loader } from '@/components/Loader';
 import { ProductCard } from '@/components/ProductCard';
 import { StarRating } from '@/components/StarRating';
 import { useStoreSettings } from '@/components/StoreSettingsProvider';
@@ -12,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { ProductGridSkeleton } from '@/components/ui/skeleton';
 import { Select } from '@/components/ui/select';
 import { useDebounce } from '@/hooks/useDebounce';
 import {
@@ -327,7 +329,7 @@ function CatalogContent() {
         </section>
 
         {loading ? (
-          <p className="mt-10 text-sm text-zinc-500">Loading catalog...</p>
+          <ProductGridSkeleton count={8} className="mt-6" />
         ) : products.length === 0 ? (
           <div className="mt-10 rounded-2xl border border-zinc-200 bg-white p-12 text-center">
             <p className="text-base font-medium text-zinc-900">No matching products found</p>
@@ -550,11 +552,7 @@ function CatalogContent() {
 export default function ProductsPage() {
   return (
     <Suspense
-      fallback={
-        <div className="min-h-screen bg-zinc-50 px-6 py-12 text-sm text-zinc-500">
-          Loading catalog...
-        </div>
-      }
+      fallback={<Loader fullScreen label="Loading catalog..." />}
     >
       <CatalogContent />
     </Suspense>

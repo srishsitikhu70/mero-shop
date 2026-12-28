@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, Banknote, DollarSign, Package, ShoppingCart, Users } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from 'recharts';
 import { FormatCurrency } from '@/components/FormatCurrency';
+import { DashboardSkeleton } from '@/components/ui/skeleton';
 import {
   Card,
   CardContent,
@@ -95,7 +96,7 @@ export default function AdminDashboardPage() {
       )}
 
       {loading ? (
-        <p className="text-sm text-zinc-500">Loading dashboard metrics...</p>
+        <DashboardSkeleton />
       ) : (
         <>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

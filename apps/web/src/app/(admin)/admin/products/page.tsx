@@ -9,6 +9,7 @@ import { Eye, Pencil, Plus, Trash2 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { FormatCurrency } from '@/components/FormatCurrency';
 import { ImageUploadField } from '@/components/ImageUploadField';
+import { TableSkeleton } from '@/components/ui/skeleton';
 import { StatusAlert } from '@/components/StatusAlert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -337,7 +338,7 @@ export default function AdminProductsPage() {
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-6">
         {loading ? (
-          <p className="text-sm text-zinc-500">Loading products...</p>
+          <TableSkeleton rows={5} cols={6} />
         ) : products.length === 0 ? (
           <p className="text-sm text-zinc-500">No products found.</p>
         ) : (

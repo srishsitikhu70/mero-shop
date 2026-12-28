@@ -6,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { Eye, Pencil, Trash2 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { TableSkeleton } from '@/components/ui/skeleton';
 import { StatusAlert } from '@/components/StatusAlert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -114,7 +115,7 @@ export default function AdminCustomersPage() {
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-6">
         {loading ? (
-          <p className="text-sm text-zinc-500">Loading customers...</p>
+          <TableSkeleton rows={5} cols={6} />
         ) : customers.length === 0 ? (
           <p className="text-sm text-zinc-500">No registered customers found.</p>
         ) : (

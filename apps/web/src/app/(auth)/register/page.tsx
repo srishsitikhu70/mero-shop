@@ -7,16 +7,21 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { Lock, Mail, User, UserPlus } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
+import { BrandLogo } from '@/components/BrandLogo';
+import { useStoreSettingsQuery } from '@/components/StoreSettingsProvider';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PasswordInput } from '@/components/ui/password-input';
+import { AuthCardSkeleton } from '@/components/ui/skeleton';
 import { registerSchema, type RegisterFormValues } from '@/schemas/auth.schema';
 
 export default function RegisterPage() {
-  const { register: registerUser } = useAuth();
+  const { register: registerUser, loading: authLoading } = useAuth();
+  const { isLoading: settingsLoading } = useStoreSettingsQuery();
   const router = useRouter();
+  const loading = authLoading || settingsLoading;
 
   const [error, setError] = useState<string | null>(null);
   const {
@@ -45,10 +50,16 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 px-4">
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <CardTitle className="text-2xl">Create customer account</CardTitle>
+    <div className="flex min-h-screen items-center justify-center bg-zinc-50 px-4 dark:bg-zinc-950">
+      {loading ? (
+        <AuthCardSkeleton fields={4} />
+      ) : (
+        <Card className="w-full max-w-md">
+          <CardHeader>
+            <div className="mb-2">
+              <BrandLogo size="md" />
+            </div>
+            <CardTitle className="text-2xl">Create customer account</CardTitle>
           <CardDescription>
             Sign up to shop and manage your Cash on Delivery orders.
           </CardDescription>
@@ -135,6 +146,7 @@ export default function RegisterPage() {
           </div>
         </CardContent>
       </Card>
+      )}
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { Banknote, CheckCircle2, CreditCard, MapPin } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
+import { Loader } from '@/components/Loader';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -29,13 +30,7 @@ import { useCartStore } from '@/store/cart';
 
 export default function CheckoutPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="mx-auto max-w-5xl px-6 py-12 text-sm text-zinc-500">
-          Loading checkout...
-        </div>
-      }
-    >
+    <Suspense fallback={<Loader label="Loading checkout..." className="py-20" />}>
       <CheckoutContent />
     </Suspense>
   );

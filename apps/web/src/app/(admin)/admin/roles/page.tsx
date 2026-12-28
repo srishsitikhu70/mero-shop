@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, KeyRound, Lock, Save, Shield } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
+import { CardGridSkeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -148,7 +149,7 @@ export default function AdminRolesPage() {
       )}
 
       {loading ? (
-        <p className="text-sm text-zinc-500">Loading roles...</p>
+        <CardGridSkeleton count={3} className="md:grid-cols-2 lg:grid-cols-3" />
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {roles.map((role) => {

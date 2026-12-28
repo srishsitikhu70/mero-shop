@@ -17,6 +17,10 @@ import {
   Zap,
 } from 'lucide-react';
 import { ProductCard } from '@/components/ProductCard';
+import {
+  CategoryGridSkeleton,
+  ProductGridSkeleton,
+} from '@/components/ui/skeleton';
 import { useStoreSettings } from '@/components/StoreSettingsProvider';
 import { fetchCategories, fetchProducts, formatPrice } from '@/lib/catalog';
 
@@ -334,7 +338,7 @@ export default function HomePage() {
         </div>
 
         {loading ? (
-          <p className="mt-6 text-sm text-zinc-500">Loading categories...</p>
+          <CategoryGridSkeleton count={3} />
         ) : (
           <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-3">
             {categories.map((cat) => (
@@ -388,7 +392,7 @@ export default function HomePage() {
         </div>
 
         {loading ? (
-          <p className="mt-6 text-sm text-zinc-500">Loading products...</p>
+          <ProductGridSkeleton count={4} className="mt-6" />
         ) : (
           <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {newArrivals.map((product) => (

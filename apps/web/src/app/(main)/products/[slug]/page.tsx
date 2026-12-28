@@ -9,12 +9,17 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { ArrowLeft, Banknote, CheckCircle2, MessageSquare, ShoppingBag } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
+import { Loader } from '@/components/Loader';
 import { QuantityStepper } from '@/components/QuantityStepper';
 import { StarRating } from '@/components/StarRating';
 import { StatusAlert } from '@/components/StatusAlert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  ProductDetailSkeleton,
+  ReviewListSkeleton,
+} from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import {
   createProductReview,
@@ -147,7 +152,7 @@ function ProductDetailContent() {
         </Link>
 
         {loading ? (
-          <p className="mt-8 text-sm text-zinc-500">Loading product...</p>
+          <ProductDetailSkeleton />
         ) : error || !product ? (
           <div className="mt-8 rounded-2xl border border-red-200 bg-white p-8 text-center">
             <p className="text-base font-medium text-zinc-900">{error ?? 'Product not found'}</p>
@@ -390,7 +395,7 @@ function ProductDetailContent() {
               </div>
 
               {reviewsQuery.isLoading ? (
-                <p className="mt-6 text-sm text-zinc-500">Loading reviews...</p>
+                <ReviewListSkeleton count={3} />
               ) : (reviewsQuery.data?.reviews ?? []).length === 0 ? (
                 <p className="mt-6 text-sm text-zinc-500">
                   No reviews yet. Be the first to rate and comment on this product!
@@ -426,11 +431,7 @@ function ProductDetailContent() {
 export default function ProductDetailPage() {
   return (
     <Suspense
-      fallback={
-        <div className="flex min-h-screen items-center justify-center bg-zinc-50 text-sm text-zinc-500">
-          Loading product...
-        </div>
-      }
+      fallback={<Loader fullScreen label="Loading product..." />}
     >
       <ProductDetailContent />
     </Suspense>

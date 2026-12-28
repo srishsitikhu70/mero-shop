@@ -21,7 +21,6 @@ export function StoreSettingsProvider({
     queryKey: STORE_SETTINGS_QUERY_KEY,
     queryFn: fetchStoreSettings,
     placeholderData: initialSettings,
-    staleTime: 60_000,
   });
 
   useEffect(() => {
@@ -42,12 +41,21 @@ export function StoreSettingsProvider({
   return children;
 }
 
-export function useStoreSettings(): StoreSettings {
-  const { data } = useQuery({
+export function useStoreSettingsQuery(): {
+  settings: StoreSettings;
+  isLoading: boolean;
+} {
+  const { data, isLoading } = useQuery({
     queryKey: STORE_SETTINGS_QUERY_KEY,
     queryFn: fetchStoreSettings,
-    staleTime: 60_000,
   });
 
-  return data ?? DEFAULT_STORE_SETTINGS;
+  return {
+    settings: data ?? DEFAULT_STORE_SETTINGS,
+    isLoading,
+  };
+}
+
+export function useStoreSettings(): StoreSettings {
+  return useStoreSettingsQuery().settings;
 }

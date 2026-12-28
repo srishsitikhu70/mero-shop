@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { PortalHeader } from '@/components/PortalHeader';
+import { TableSkeleton } from '@/components/ui/skeleton';
 import { RoleGuard } from '@/components/RoleGuard';
 import { listUsers } from '@/lib/auth';
 
@@ -35,7 +36,7 @@ function StaffContent() {
           )}
 
           {loading ? (
-            <p className="mt-6 text-sm text-zinc-500">Loading customers...</p>
+            <TableSkeleton rows={5} cols={3} />
           ) : (
             <div className="mt-6 overflow-x-auto">
               <table className="w-full text-left text-sm">

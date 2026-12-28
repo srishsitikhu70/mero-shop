@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { MapPin, Pencil, Plus, Trash2 } from 'lucide-react';
+import { CardGridSkeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/components/AuthProvider';
 import { RoleGuard } from '@/components/RoleGuard';
 import { Button } from '@/components/ui/button';
@@ -274,7 +275,7 @@ function AccountContent() {
           </div>
 
           {loading ? (
-            <p className="mt-4 text-sm text-zinc-500">Loading addresses...</p>
+            <CardGridSkeleton count={2} className="mt-4" />
           ) : addresses.length === 0 ? (
             <p className="mt-4 text-sm text-zinc-500">
               No saved addresses yet. Add one below for faster COD checkout.

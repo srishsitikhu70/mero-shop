@@ -7,6 +7,7 @@ import { useForm } from 'react-hook-form';
 import { Eye, Pencil, Trash2 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { FormatCurrency } from '@/components/FormatCurrency';
+import { TableSkeleton } from '@/components/ui/skeleton';
 import { StatusAlert } from '@/components/StatusAlert';
 import { Button } from '@/components/ui/button';
 import {
@@ -136,7 +137,7 @@ export default function AdminOrdersPage() {
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-6">
         {loading ? (
-          <p className="text-sm text-zinc-500">Loading orders...</p>
+          <TableSkeleton rows={5} cols={6} />
         ) : orders.length === 0 ? (
           <p className="text-sm text-zinc-500">No orders yet.</p>
         ) : (

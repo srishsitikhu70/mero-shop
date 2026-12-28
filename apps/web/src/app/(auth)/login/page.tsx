@@ -8,19 +8,22 @@ import { useForm } from 'react-hook-form';
 import { Lock, LogIn, Mail } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import { BrandLogo } from '@/components/BrandLogo';
-import { useStoreSettings } from '@/components/StoreSettingsProvider';
+import { useStoreSettingsQuery } from '@/components/StoreSettingsProvider';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PasswordInput } from '@/components/ui/password-input';
+import { AuthCardSkeleton } from '@/components/ui/skeleton';
 import { getRoleHomePath } from '@/lib/auth';
 import { loginSchema, type LoginFormValues } from '@/schemas/auth.schema';
 
 export default function LoginPage() {
-  const { login } = useAuth();
-  const { storeName } = useStoreSettings();
+  const { login, loading: authLoading } = useAuth();
+  const { settings, isLoading: settingsLoading } = useStoreSettingsQuery();
+  const storeName = settings.storeName;
   const router = useRouter();
+  const loading = authLoading || settingsLoading;
 
   const [error, setError] = useState<string | null>(null);
   const {
@@ -47,8 +50,11 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 px-4">
-      <Card className="w-full max-w-md">
+    <div className="flex min-h-screen items-center justify-center bg-zinc-50 px-4 dark:bg-zinc-950">
+      {loading ? (
+        <AuthCardSkeleton fields={2} />
+      ) : (
+        <Card className="w-full max-w-md">
         <CardHeader>
           <div className="mb-2">
             <BrandLogo size="md" />
@@ -112,6 +118,7 @@ export default function LoginPage() {
           </div>
         </CardContent>
       </Card>
+      )}
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Package } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { OrderListSkeleton } from '@/components/ui/skeleton';
 import { RoleGuard } from '@/components/RoleGuard';
 import { formatPrice } from '@/lib/catalog';
 import { cancelOrder, listMyOrders, type Order } from '@/lib/orders';
@@ -61,7 +62,7 @@ function OrdersContent() {
         )}
 
         {loading ? (
-          <p className="mt-6 text-sm text-zinc-500">Loading orders...</p>
+          <OrderListSkeleton count={3} />
         ) : orders.length === 0 ? (
           <div className="mt-8 rounded-2xl border border-zinc-200 bg-white p-12 text-center">
             <Package className="mx-auto h-10 w-10 text-zinc-300" />

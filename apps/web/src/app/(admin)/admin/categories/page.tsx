@@ -8,6 +8,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { Eye, FolderTree, Pencil, Plus, Trash2 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ImageUploadField } from '@/components/ImageUploadField';
+import { TableSkeleton } from '@/components/ui/skeleton';
 import { StatusAlert } from '@/components/StatusAlert';
 import { Button } from '@/components/ui/button';
 import {
@@ -148,7 +149,7 @@ export default function AdminCategoriesPage() {
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-6">
         {loading ? (
-          <p className="text-sm text-zinc-500">Loading categories...</p>
+          <TableSkeleton rows={5} cols={6} />
         ) : categories.length === 0 ? (
           <p className="text-sm text-zinc-500">No categories yet.</p>
         ) : (

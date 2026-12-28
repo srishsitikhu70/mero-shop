@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { SettingsSkeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import {
   DEFAULT_STORE_SETTINGS,
@@ -147,10 +148,7 @@ export default function AdminBrandingSettingsPage() {
         </CardHeader>
         <CardContent>
           {isLoading ? (
-            <div className="flex items-center gap-2 py-8 text-sm text-zinc-500">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Loading branding settings...
-            </div>
+            <SettingsSkeleton />
           ) : (
             <form onSubmit={handleSubmit} className="space-y-5">
               {savedNotice && (

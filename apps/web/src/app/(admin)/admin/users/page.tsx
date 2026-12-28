@@ -7,6 +7,7 @@ import { useForm } from 'react-hook-form';
 import { Eye, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { TableSkeleton } from '@/components/ui/skeleton';
 import { StatusAlert } from '@/components/StatusAlert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -183,7 +184,7 @@ export default function AdminUsersPage() {
 
       <section className="rounded-2xl border border-zinc-200 bg-white p-6">
         {loading ? (
-          <p className="text-sm text-zinc-500">Loading users...</p>
+          <TableSkeleton rows={5} cols={5} />
         ) : users.length === 0 ? (
           <p className="text-sm text-zinc-500">No users found.</p>
         ) : (
