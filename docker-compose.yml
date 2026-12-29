@@ -55,9 +55,8 @@ services:
     environment:
       NODE_ENV: development
       NEXT_PUBLIC_API_URL: http://localhost:${BACKEND_PORT:-4000}
-      # Enable polling only if hot reload fails on your host OS (e.g. WSL2)
-      # WATCHPACK_POLLING: "true"
-      # CHOKIDAR_USEPOLLING: "true"
+      WATCHPACK_POLLING: "true"
+      CHOKIDAR_USEPOLLING: "true"
     command: pnpm dev --webpack -H 0.0.0.0
     volumes:
       - ./apps/web:/app/apps/web

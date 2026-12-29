@@ -4,7 +4,7 @@ import { AuthProvider } from "@/components/AuthProvider";
 import { QueryProvider } from "@/components/QueryProvider";
 import { StoreSettingsProvider } from "@/components/StoreSettingsProvider";
 import { ThemeProvider } from "@/components/ThemeProvider";
-import { fetchStoreSettingsServer } from "@/lib/settings";
+import { getCachedStoreSettings } from "@/lib/settings.server";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -18,7 +18,7 @@ const geistMono = Geist_Mono({
 });
 
 export async function generateMetadata(): Promise<Metadata> {
-  const settings = await fetchStoreSettingsServer();
+  const settings = await getCachedStoreSettings();
   return {
     title: settings.storeName,
     description: settings.storeDescription,
@@ -31,7 +31,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const THEME_INIT_SCRIPT = `(function(){try{var isAdmin=location.pathname.indexOf('/admin')===0;var key=isAdmin?'mero_shop_theme_admin':'mero_shop_theme_storefront';var t=localStorage.getItem(key)||'system';var dark=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',dark);document.documentElement.style.colorScheme=dark?'dark':'light';}catch(e){}})();`;
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const initialSettings = await fetchStoreSettingsServer();
+  const initialSettings = await getCachedStoreSettings();
 
   return (
     <html
