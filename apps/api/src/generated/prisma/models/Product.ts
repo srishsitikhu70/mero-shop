@@ -47,6 +47,7 @@ export type ProductMinAggregateOutputType = {
   isActive: boolean | null
   isFeatured: boolean | null
   isFlashSale: boolean | null
+  flashSaleEndsAt: Date | null
   categoryId: number | null
   createdAt: Date | null
   updatedAt: Date | null
@@ -61,6 +62,7 @@ export type ProductMaxAggregateOutputType = {
   isActive: boolean | null
   isFeatured: boolean | null
   isFlashSale: boolean | null
+  flashSaleEndsAt: Date | null
   categoryId: number | null
   createdAt: Date | null
   updatedAt: Date | null
@@ -76,6 +78,7 @@ export type ProductCountAggregateOutputType = {
   isActive: number
   isFeatured: number
   isFlashSale: number
+  flashSaleEndsAt: number
   categoryId: number
   createdAt: number
   updatedAt: number
@@ -104,6 +107,7 @@ export type ProductMinAggregateInputType = {
   isActive?: true
   isFeatured?: true
   isFlashSale?: true
+  flashSaleEndsAt?: true
   categoryId?: true
   createdAt?: true
   updatedAt?: true
@@ -118,6 +122,7 @@ export type ProductMaxAggregateInputType = {
   isActive?: true
   isFeatured?: true
   isFlashSale?: true
+  flashSaleEndsAt?: true
   categoryId?: true
   createdAt?: true
   updatedAt?: true
@@ -133,6 +138,7 @@ export type ProductCountAggregateInputType = {
   isActive?: true
   isFeatured?: true
   isFlashSale?: true
+  flashSaleEndsAt?: true
   categoryId?: true
   createdAt?: true
   updatedAt?: true
@@ -235,6 +241,7 @@ export type ProductGroupByOutputType = {
   isActive: boolean
   isFeatured: boolean
   isFlashSale: boolean
+  flashSaleEndsAt: Date | null
   categoryId: number
   createdAt: Date
   updatedAt: Date
@@ -273,6 +280,7 @@ export type ProductWhereInput = {
   isActive?: Prisma.BoolFilter<"Product"> | boolean
   isFeatured?: Prisma.BoolFilter<"Product"> | boolean
   isFlashSale?: Prisma.BoolFilter<"Product"> | boolean
+  flashSaleEndsAt?: Prisma.DateTimeNullableFilter<"Product"> | Date | string | null
   categoryId?: Prisma.IntFilter<"Product"> | number
   createdAt?: Prisma.DateTimeFilter<"Product"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Product"> | Date | string
@@ -291,6 +299,7 @@ export type ProductOrderByWithRelationInput = {
   isActive?: Prisma.SortOrder
   isFeatured?: Prisma.SortOrder
   isFlashSale?: Prisma.SortOrder
+  flashSaleEndsAt?: Prisma.SortOrderInput | Prisma.SortOrder
   categoryId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -312,6 +321,7 @@ export type ProductWhereUniqueInput = Prisma.AtLeast<{
   isActive?: Prisma.BoolFilter<"Product"> | boolean
   isFeatured?: Prisma.BoolFilter<"Product"> | boolean
   isFlashSale?: Prisma.BoolFilter<"Product"> | boolean
+  flashSaleEndsAt?: Prisma.DateTimeNullableFilter<"Product"> | Date | string | null
   categoryId?: Prisma.IntFilter<"Product"> | number
   createdAt?: Prisma.DateTimeFilter<"Product"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Product"> | Date | string
@@ -330,6 +340,7 @@ export type ProductOrderByWithAggregationInput = {
   isActive?: Prisma.SortOrder
   isFeatured?: Prisma.SortOrder
   isFlashSale?: Prisma.SortOrder
+  flashSaleEndsAt?: Prisma.SortOrderInput | Prisma.SortOrder
   categoryId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -353,6 +364,7 @@ export type ProductScalarWhereWithAggregatesInput = {
   isActive?: Prisma.BoolWithAggregatesFilter<"Product"> | boolean
   isFeatured?: Prisma.BoolWithAggregatesFilter<"Product"> | boolean
   isFlashSale?: Prisma.BoolWithAggregatesFilter<"Product"> | boolean
+  flashSaleEndsAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Product"> | Date | string | null
   categoryId?: Prisma.IntWithAggregatesFilter<"Product"> | number
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Product"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Product"> | Date | string
@@ -367,6 +379,7 @@ export type ProductCreateInput = {
   isActive?: boolean
   isFeatured?: boolean
   isFlashSale?: boolean
+  flashSaleEndsAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   category: Prisma.CategoryCreateNestedOneWithoutProductsInput
@@ -384,6 +397,7 @@ export type ProductUncheckedCreateInput = {
   isActive?: boolean
   isFeatured?: boolean
   isFlashSale?: boolean
+  flashSaleEndsAt?: Date | string | null
   categoryId: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -400,6 +414,7 @@ export type ProductUpdateInput = {
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFlashSale?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flashSaleEndsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   category?: Prisma.CategoryUpdateOneRequiredWithoutProductsNestedInput
@@ -417,6 +432,7 @@ export type ProductUncheckedUpdateInput = {
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFlashSale?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flashSaleEndsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   categoryId?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -434,6 +450,7 @@ export type ProductCreateManyInput = {
   isActive?: boolean
   isFeatured?: boolean
   isFlashSale?: boolean
+  flashSaleEndsAt?: Date | string | null
   categoryId: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -448,6 +465,7 @@ export type ProductUpdateManyMutationInput = {
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFlashSale?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flashSaleEndsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -462,6 +480,7 @@ export type ProductUncheckedUpdateManyInput = {
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFlashSale?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flashSaleEndsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   categoryId?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -495,6 +514,7 @@ export type ProductCountOrderByAggregateInput = {
   isActive?: Prisma.SortOrder
   isFeatured?: Prisma.SortOrder
   isFlashSale?: Prisma.SortOrder
+  flashSaleEndsAt?: Prisma.SortOrder
   categoryId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -515,6 +535,7 @@ export type ProductMaxOrderByAggregateInput = {
   isActive?: Prisma.SortOrder
   isFeatured?: Prisma.SortOrder
   isFlashSale?: Prisma.SortOrder
+  flashSaleEndsAt?: Prisma.SortOrder
   categoryId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -529,6 +550,7 @@ export type ProductMinOrderByAggregateInput = {
   isActive?: Prisma.SortOrder
   isFeatured?: Prisma.SortOrder
   isFlashSale?: Prisma.SortOrder
+  flashSaleEndsAt?: Prisma.SortOrder
   categoryId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -604,6 +626,10 @@ export type ProductUpdateimagesInput = {
   push?: string | string[]
 }
 
+export type NullableDateTimeFieldUpdateOperationsInput = {
+  set?: Date | string | null
+}
+
 export type ProductCreateNestedOneWithoutVariantsInput = {
   create?: Prisma.XOR<Prisma.ProductCreateWithoutVariantsInput, Prisma.ProductUncheckedCreateWithoutVariantsInput>
   connectOrCreate?: Prisma.ProductCreateOrConnectWithoutVariantsInput
@@ -641,6 +667,7 @@ export type ProductCreateWithoutCategoryInput = {
   isActive?: boolean
   isFeatured?: boolean
   isFlashSale?: boolean
+  flashSaleEndsAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   variants?: Prisma.ProductVariantCreateNestedManyWithoutProductInput
@@ -657,6 +684,7 @@ export type ProductUncheckedCreateWithoutCategoryInput = {
   isActive?: boolean
   isFeatured?: boolean
   isFlashSale?: boolean
+  flashSaleEndsAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   variants?: Prisma.ProductVariantUncheckedCreateNestedManyWithoutProductInput
@@ -702,6 +730,7 @@ export type ProductScalarWhereInput = {
   isActive?: Prisma.BoolFilter<"Product"> | boolean
   isFeatured?: Prisma.BoolFilter<"Product"> | boolean
   isFlashSale?: Prisma.BoolFilter<"Product"> | boolean
+  flashSaleEndsAt?: Prisma.DateTimeNullableFilter<"Product"> | Date | string | null
   categoryId?: Prisma.IntFilter<"Product"> | number
   createdAt?: Prisma.DateTimeFilter<"Product"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Product"> | Date | string
@@ -716,6 +745,7 @@ export type ProductCreateWithoutVariantsInput = {
   isActive?: boolean
   isFeatured?: boolean
   isFlashSale?: boolean
+  flashSaleEndsAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   category: Prisma.CategoryCreateNestedOneWithoutProductsInput
@@ -732,6 +762,7 @@ export type ProductUncheckedCreateWithoutVariantsInput = {
   isActive?: boolean
   isFeatured?: boolean
   isFlashSale?: boolean
+  flashSaleEndsAt?: Date | string | null
   categoryId: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -763,6 +794,7 @@ export type ProductUpdateWithoutVariantsInput = {
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFlashSale?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flashSaleEndsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   category?: Prisma.CategoryUpdateOneRequiredWithoutProductsNestedInput
@@ -779,6 +811,7 @@ export type ProductUncheckedUpdateWithoutVariantsInput = {
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFlashSale?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flashSaleEndsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   categoryId?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -794,6 +827,7 @@ export type ProductCreateWithoutReviewsInput = {
   isActive?: boolean
   isFeatured?: boolean
   isFlashSale?: boolean
+  flashSaleEndsAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   category: Prisma.CategoryCreateNestedOneWithoutProductsInput
@@ -810,6 +844,7 @@ export type ProductUncheckedCreateWithoutReviewsInput = {
   isActive?: boolean
   isFeatured?: boolean
   isFlashSale?: boolean
+  flashSaleEndsAt?: Date | string | null
   categoryId: number
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -841,6 +876,7 @@ export type ProductUpdateWithoutReviewsInput = {
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFlashSale?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flashSaleEndsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   category?: Prisma.CategoryUpdateOneRequiredWithoutProductsNestedInput
@@ -857,6 +893,7 @@ export type ProductUncheckedUpdateWithoutReviewsInput = {
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFlashSale?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flashSaleEndsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   categoryId?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -873,6 +910,7 @@ export type ProductCreateManyCategoryInput = {
   isActive?: boolean
   isFeatured?: boolean
   isFlashSale?: boolean
+  flashSaleEndsAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -886,6 +924,7 @@ export type ProductUpdateWithoutCategoryInput = {
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFlashSale?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flashSaleEndsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   variants?: Prisma.ProductVariantUpdateManyWithoutProductNestedInput
@@ -902,6 +941,7 @@ export type ProductUncheckedUpdateWithoutCategoryInput = {
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFlashSale?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flashSaleEndsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   variants?: Prisma.ProductVariantUncheckedUpdateManyWithoutProductNestedInput
@@ -918,6 +958,7 @@ export type ProductUncheckedUpdateManyWithoutCategoryInput = {
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFlashSale?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flashSaleEndsAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -972,6 +1013,7 @@ export type ProductSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   isActive?: boolean
   isFeatured?: boolean
   isFlashSale?: boolean
+  flashSaleEndsAt?: boolean
   categoryId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
@@ -991,6 +1033,7 @@ export type ProductSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   isActive?: boolean
   isFeatured?: boolean
   isFlashSale?: boolean
+  flashSaleEndsAt?: boolean
   categoryId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
@@ -1007,6 +1050,7 @@ export type ProductSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   isActive?: boolean
   isFeatured?: boolean
   isFlashSale?: boolean
+  flashSaleEndsAt?: boolean
   categoryId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
@@ -1023,12 +1067,13 @@ export type ProductSelectScalar = {
   isActive?: boolean
   isFeatured?: boolean
   isFlashSale?: boolean
+  flashSaleEndsAt?: boolean
   categoryId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type ProductOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "slug" | "description" | "basePrice" | "images" | "isActive" | "isFeatured" | "isFlashSale" | "categoryId" | "createdAt" | "updatedAt", ExtArgs["result"]["product"]>
+export type ProductOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "slug" | "description" | "basePrice" | "images" | "isActive" | "isFeatured" | "isFlashSale" | "flashSaleEndsAt" | "categoryId" | "createdAt" | "updatedAt", ExtArgs["result"]["product"]>
 export type ProductInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   category?: boolean | Prisma.CategoryDefaultArgs<ExtArgs>
   variants?: boolean | Prisma.Product$variantsArgs<ExtArgs>
@@ -1059,6 +1104,7 @@ export type $ProductPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     isActive: boolean
     isFeatured: boolean
     isFlashSale: boolean
+    flashSaleEndsAt: Date | null
     categoryId: number
     createdAt: Date
     updatedAt: Date
@@ -1497,6 +1543,7 @@ export interface ProductFieldRefs {
   readonly isActive: Prisma.FieldRef<"Product", 'Boolean'>
   readonly isFeatured: Prisma.FieldRef<"Product", 'Boolean'>
   readonly isFlashSale: Prisma.FieldRef<"Product", 'Boolean'>
+  readonly flashSaleEndsAt: Prisma.FieldRef<"Product", 'DateTime'>
   readonly categoryId: Prisma.FieldRef<"Product", 'Int'>
   readonly createdAt: Prisma.FieldRef<"Product", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Product", 'DateTime'>

@@ -47,6 +47,7 @@ export class CatalogService {
 
     if (query.flashSale) {
       where.isFlashSale = true;
+      where.flashSaleEndsAt = { gt: new Date() };
     }
 
     if (query.category && query.category.trim().length > 0) {

@@ -38,6 +38,8 @@ const VALID_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   [OrderStatus.CANCELLED]: [],
 };
 
+const FLASH_SALE_DURATION_MS = 24 * 60 * 60 * 1000;
+
 @Injectable()
 export class AdminService {
   constructor(
@@ -148,6 +150,7 @@ export class AdminService {
         isActive: true,
         isFeatured,
         isFlashSale,
+        flashSaleEndsAt: isFlashSale ? new Date(Date.now() + FLASH_SALE_DURATION_MS) : null,
         variants: {
           create: variants,
         },
@@ -167,9 +170,25 @@ export class AdminService {
     }
 
     const data = validateUpdateProductDto(dto);
+    const flashSalePatch =
+      data.isFlashSale === true
+        ? {
+            flashSaleEndsAt:
+              !existing.isFlashSale ||
+              !existing.flashSaleEndsAt ||
+              existing.flashSaleEndsAt.getTime() <= Date.now()
+                ? new Date(Date.now() + FLASH_SALE_DURATION_MS)
+                : existing.flashSaleEndsAt,
+          }
+        : data.isFlashSale === false
+          ? { flashSaleEndsAt: null }
+          : {};
 
     try {
-      const updated = await this.adminRepository.updateProduct(id, data);
+      const updated = await this.adminRepository.updateProduct(id, {
+        ...data,
+        ...flashSalePatch,
+      });
 
       await this.searchService?.indexProduct(updated);
       return updated;

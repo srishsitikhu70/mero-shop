@@ -101,9 +101,10 @@ model Product {
   basePrice   Decimal          @db.Decimal(10, 2)
   images      String[]
   isActive    Boolean          @default(true)
-  isFeatured  Boolean          @default(false)
-  isFlashSale Boolean          @default(false)
-  categoryId  Int
+  isFeatured      Boolean          @default(false)
+  isFlashSale     Boolean          @default(false)
+  flashSaleEndsAt DateTime?
+  categoryId      Int
   category    Category         @relation(fields: [categoryId], references: [id])
   variants    ProductVariant[]
   reviews     Review[]

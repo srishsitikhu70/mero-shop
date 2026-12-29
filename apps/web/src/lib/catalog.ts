@@ -48,6 +48,7 @@ export interface Product {
   isActive: boolean;
   isFeatured?: boolean;
   isFlashSale?: boolean;
+  flashSaleEndsAt?: string | null;
   averageRating?: number;
   reviewCount?: number;
   categoryId: number;

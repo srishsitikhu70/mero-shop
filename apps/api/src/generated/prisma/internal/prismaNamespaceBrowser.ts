@@ -151,6 +151,7 @@ export const ProductScalarFieldEnum = {
   isActive: 'isActive',
   isFeatured: 'isFeatured',
   isFlashSale: 'isFlashSale',
+  flashSaleEndsAt: 'flashSaleEndsAt',
   categoryId: 'categoryId',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'

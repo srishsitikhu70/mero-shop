@@ -70,12 +70,30 @@ export default function HomePage() {
   const newArrivals = newArrivalsQuery.data?.items ?? [];
   const loading = categoriesQuery.isLoading || newArrivalsQuery.isLoading;
 
+  const earliestFlashSaleEndMs = flashSaleProducts.reduce<number | null>((min, product) => {
+    if (!product.flashSaleEndsAt) return min;
+    const ms = new Date(product.flashSaleEndsAt).getTime();
+    if (!Number.isFinite(ms)) return min;
+    return min === null ? ms : Math.min(min, ms);
+  }, null);
+
+  const refetchFlashSales = flashSaleQuery.refetch;
   useEffect(() => {
-    const updateClock = () => setSecondsLeft(getRemaining24hSeconds());
+    const updateClock = () => {
+      if (earliestFlashSaleEndMs !== null) {
+        const remaining = Math.max(0, Math.floor((earliestFlashSaleEndMs - Date.now()) / 1000));
+        setSecondsLeft(remaining);
+        if (remaining === 0) {
+          void refetchFlashSales();
+        }
+        return;
+      }
+      setSecondsLeft(getRemaining24hSeconds());
+    };
     updateClock();
     const timer = setInterval(updateClock, 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [earliestFlashSaleEndMs, refetchFlashSales]);
 
   useEffect(() => {
     if (featuredProducts.length <= 1) return;

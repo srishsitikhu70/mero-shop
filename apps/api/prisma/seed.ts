@@ -578,6 +578,7 @@ async function main() {
       isActive: true,
       isFeatured: Boolean(prod.isFeatured),
       isFlashSale: Boolean(prod.isFlashSale),
+      flashSaleEndsAt: prod.isFlashSale ? new Date(Date.now() + 24 * 60 * 60 * 1000) : null,
     };
 
     const savedProduct = existingProduct

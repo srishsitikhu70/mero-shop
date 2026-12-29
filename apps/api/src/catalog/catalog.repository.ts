@@ -34,7 +34,9 @@ export class CatalogRepository {
         id: { in: ids },
         isActive: true,
         ...(filters.featured ? { isFeatured: true } : {}),
-        ...(filters.flashSale ? { isFlashSale: true } : {}),
+        ...(filters.flashSale
+          ? { isFlashSale: true, flashSaleEndsAt: { gt: new Date() } }
+          : {}),
       },
       include: {
         category: true,
