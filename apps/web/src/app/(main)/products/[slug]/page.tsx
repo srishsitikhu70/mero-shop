@@ -14,6 +14,7 @@ import { QuantityStepper } from '@/components/QuantityStepper';
 import { StarRating } from '@/components/StarRating';
 import { StatusAlert } from '@/components/StatusAlert';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -43,6 +44,9 @@ function ProductDetailContent() {
   const [selectedVariantOverride, setSelectedVariantOverride] = useState<ProductVariant | null>(null);
   const [selectedImage, setSelectedImage] = useState(0);
   const [preferGalleryImage, setPreferGalleryImage] = useState(false);
+  const [isImageDialogOpen, setIsImageDialogOpen] = useState(false);
+  const [isZoomed, setIsZoomed] = useState(false);
+  const [zoomOrigin, setZoomOrigin] = useState({ x: 50, y: 50 });
   const [quantity, setQuantity] = useState(1);
   const [addedNotice, setAddedNotice] = useState<{
     quantity: number;
@@ -160,20 +164,66 @@ function ProductDetailContent() {
         ) : (
           <div className="mt-6 grid grid-cols-1 gap-10 lg:grid-cols-2">
             <div className="space-y-4">
-              <div className="relative aspect-square overflow-hidden rounded-2xl border border-zinc-200 bg-white">
-                <Image
-                  src={
-                    (!preferGalleryImage && selectedVariant?.ImageUrl?.trim()) ||
-                    product.images[selectedImage]?.trim() ||
-                    product.images.find((url) => url.trim().length > 0) ||
-                    'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&q=80'
-                  }
-                  alt={product.name}
-                  fill
-                  sizes="(max-width: 1024px) 100vw, 50vw"
-                  className="object-cover"
-                />
-              </div>
+              {(() => {
+                const activeImageUrl =
+                  (!preferGalleryImage && selectedVariant?.ImageUrl?.trim()) ||
+                  product.images[selectedImage]?.trim() ||
+                  product.images.find((url) => url.trim().length > 0) ||
+                  'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&q=80';
+
+                return (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setIsImageDialogOpen(true)}
+                      onMouseEnter={() => setIsZoomed(true)}
+                      onMouseLeave={() => {
+                        setIsZoomed(false);
+                        setZoomOrigin({ x: 50, y: 50 });
+                      }}
+                      onMouseMove={(e) => {
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        const x = ((e.clientX - rect.left) / rect.width) * 100;
+                        const y = ((e.clientY - rect.top) / rect.height) * 100;
+                        setZoomOrigin({ x, y });
+                      }}
+                      aria-label={`View ${product.name} full screen`}
+                      className="relative block aspect-square w-full cursor-zoom-in overflow-hidden rounded-2xl border border-zinc-200 bg-white focus:outline-none focus:ring-2 focus:ring-zinc-900"
+                    >
+                      <Image
+                        src={activeImageUrl}
+                        alt={product.name}
+                        fill
+                        sizes="(max-width: 1024px) 100vw, 50vw"
+                        style={{
+                          transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%`,
+                        }}
+                        className={`object-cover transition-transform duration-200 ease-out ${
+                          isZoomed ? 'scale-150' : 'scale-100'
+                        }`}
+                      />
+                    </button>
+
+                    <Dialog open={isImageDialogOpen} onOpenChange={setIsImageDialogOpen}>
+                      <DialogContent
+                        onClose={() => setIsImageDialogOpen(false)}
+                        className="max-h-[95vh] w-full max-w-5xl border-zinc-800 bg-zinc-950 p-3 sm:p-4"
+                      >
+                        <DialogTitle className="sr-only">{product.name}</DialogTitle>
+                        <div className="relative h-[80vh] w-full overflow-hidden rounded-xl bg-zinc-950">
+                          <Image
+                            src={activeImageUrl}
+                            alt={product.name}
+                            fill
+                            sizes="95vw"
+                            className="object-contain"
+                          />
+                        </div>
+                      </DialogContent>
+                    </Dialog>
+                  </>
+                );
+              })()}
               {product.images.filter((img) => img.trim().length > 0).length > 1 && (
                 <div className="flex gap-3">
                   {product.images.map((img, idx) =>

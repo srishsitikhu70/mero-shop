@@ -92,7 +92,7 @@ export default function HomePage() {
   return (
     <div className="bg-zinc-50">
       {/* Top Auto-Sliding Featured Ads Banner */}
-      <section className="border-b border-zinc-200 bg-zinc-900 text-white">
+      <section className="border-b border-zinc-200 bg-white text-zinc-900">
         <div className="relative mx-auto max-w-6xl px-6 py-10">
           {featuredProducts.length > 0 ? (
             <div className="overflow-hidden">
@@ -106,23 +106,22 @@ export default function HomePage() {
                     className="grid w-full shrink-0 grid-cols-1 items-center gap-8 md:grid-cols-2"
                   >
                     <div className="space-y-4">
-                      <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">
+                      <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">
                         Featured &middot; {featuredItem.category.name}
                       </p>
                       <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
                         {featuredItem.name}
                       </h2>
-                      <p className="line-clamp-2 text-sm text-zinc-300">
+                      <p className="line-clamp-2 text-sm text-zinc-600">
                         {featuredItem.description}
                       </p>
                       <div className="flex flex-wrap items-center gap-4 pt-2">
-                        <span className="text-2xl font-bold text-white">
+                        <span className="text-2xl font-bold text-zinc-900">
                           {formatCurrency(featuredItem.basePrice)}
                         </span>
                         <Link
                           href={`/products/${featuredItem.slug}`}
-                          data-keep-light=""
-                          className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-zinc-900 hover:bg-zinc-200"
+                          className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
                         >
                           Shop Featured
                           <ArrowRight className="h-4 w-4" />
@@ -130,7 +129,7 @@ export default function HomePage() {
                       </div>
                     </div>
 
-                    <div className="relative mx-auto aspect-[16/10] w-full max-w-md overflow-hidden rounded-2xl border border-zinc-700 bg-zinc-800">
+                    <div className="relative mx-auto aspect-[16/10] w-full max-w-md overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100">
                       <Image
                         src={
                           featuredItem.images.find((url) => url.trim().length > 0) ??
@@ -152,14 +151,13 @@ export default function HomePage() {
                 <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
                   Featured Collection
                 </h2>
-                <p className="mt-1.5 text-sm text-zinc-400">
+                <p className="mt-1.5 text-sm text-zinc-600">
                   Handpicked essentials, delivered with Cash on Delivery.
                 </p>
               </div>
               <Link
                 href="/products"
-                data-keep-light=""
-                className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-zinc-900 hover:bg-zinc-200"
+                className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
               >
                 Explore Products
                 <ArrowRight className="h-4 w-4" />
@@ -176,9 +174,8 @@ export default function HomePage() {
                     type="button"
                     onClick={() => setSlideIndex(idx)}
                     aria-label={`Go to featured slide ${idx + 1}`}
-                    data-keep-light={idx === activeSlideIndex ? '' : undefined}
                     className={`h-2 rounded-full transition-all ${
-                      idx === activeSlideIndex ? 'w-6 bg-white' : 'w-2 bg-zinc-600'
+                      idx === activeSlideIndex ? 'w-6 bg-zinc-900' : 'w-2 bg-zinc-300'
                     }`}
                   />
                 ))}
@@ -192,7 +189,7 @@ export default function HomePage() {
                     )
                   }
                   aria-label="Previous featured product"
-                  className="rounded-lg border border-zinc-700 p-1.5 text-zinc-300 hover:bg-zinc-800 hover:text-white"
+                  className="rounded-lg border border-zinc-300 p-1.5 text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -202,7 +199,7 @@ export default function HomePage() {
                     setSlideIndex((prev) => (prev + 1) % featuredProducts.length)
                   }
                   aria-label="Next featured product"
-                  className="rounded-lg border border-zinc-700 p-1.5 text-zinc-300 hover:bg-zinc-800 hover:text-white"
+                  className="rounded-lg border border-zinc-300 p-1.5 text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
