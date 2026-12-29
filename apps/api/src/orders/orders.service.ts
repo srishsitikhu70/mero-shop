@@ -8,38 +8,20 @@ import {
 } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client.js';
 import { OrderStatus, PaymentMethod, PaymentStatus } from '../generated/prisma/enums.js';
+import {
+  type CheckoutDto,
+  type GuestCheckoutDto,
+  type GuestCheckoutItemDto,
+  type ShippingAddressInput,
+  validateDeliveryNotes,
+  validateGuestCheckoutItems,
+  validateShippingAddressDto,
+} from './dto/orders.dto.js';
 import { OrdersRepository } from './orders.repository.js';
 import { PayBridgePaymentStrategy } from './payment/paybridge-payment.strategy.js';
 import { PaymentStrategyRegistry } from './payment/payment-strategy.registry.js';
 
-export interface ShippingAddressInput {
-  fullName: string;
-  phone: string;
-  street: string;
-  city: string;
-  state: string;
-  postalCode: string;
-  country?: string;
-}
-
-export interface CheckoutDto {
-  addressId?: number;
-  shippingAddress?: ShippingAddressInput;
-  deliveryNotes?: string;
-  paymentMethod?: PaymentMethod;
-}
-
-export interface GuestCheckoutItemDto {
-  variantId: number;
-  quantity: number;
-}
-
-export interface GuestCheckoutDto {
-  items: GuestCheckoutItemDto[];
-  shippingAddress: ShippingAddressInput;
-  deliveryNotes?: string;
-  paymentMethod?: PaymentMethod;
-}
+export type { CheckoutDto, GuestCheckoutDto, GuestCheckoutItemDto, ShippingAddressInput };
 
 interface CheckoutLineItem {
   variantId: number;
@@ -111,24 +93,8 @@ export class OrdersService {
   }
 
   async guestCheckout(dto: GuestCheckoutDto) {
-    if (!Array.isArray(dto?.items) || dto.items.length === 0) {
-      throw new BadRequestException('Your cart is empty');
-    }
-
-    const mergedQuantities = new Map<number, number>();
-    for (const item of dto.items) {
-      const variantId = Number(item?.variantId);
-      const quantity = Number(item?.quantity);
-      if (!Number.isInteger(variantId) || variantId <= 0) {
-        throw new BadRequestException('Invalid product variant');
-      }
-      if (!Number.isInteger(quantity) || quantity <= 0) {
-        throw new BadRequestException('Quantity must be a positive integer');
-      }
-      mergedQuantities.set(variantId, (mergedQuantities.get(variantId) ?? 0) + quantity);
-    }
-
-    const resolvedAddress = this.validateShippingAddress(dto?.shippingAddress);
+    const mergedQuantities = validateGuestCheckoutItems(dto?.items);
+    const resolvedAddress = validateShippingAddressDto(dto?.shippingAddress);
     const requestedMethod = dto?.paymentMethod ?? PaymentMethod.COD;
     if (requestedMethod === PaymentMethod.PAYBRIDGE) {
       this.payBridgeStrategy?.assertConfigured?.();
@@ -344,6 +310,8 @@ export class OrdersService {
       .toString('hex')
       .toUpperCase()}`;
 
+    const deliveryNotes = validateDeliveryNotes(params.deliveryNotes);
+
     return this.ordersRepository.createOrder(tx, {
       orderNumber,
       userId: params.userId,
@@ -354,7 +322,7 @@ export class OrdersService {
       shippingFee: shippingFee.toFixed(2),
       total: total.toFixed(2),
       shippingAddress: params.shippingAddress as unknown as Prisma.InputJsonValue,
-      deliveryNotes: params.deliveryNotes?.trim() || null,
+      deliveryNotes,
       items: orderItemsData,
     });
   }
@@ -430,34 +398,6 @@ export class OrdersService {
       };
     }
 
-    return this.validateShippingAddress(dto?.shippingAddress);
-  }
-
-  private validateShippingAddress(addr?: ShippingAddressInput): ShippingAddressInput {
-    const requireField = (val: unknown): string => {
-      if (typeof val !== 'string' || val.trim().length === 0) {
-        throw new BadRequestException('Shipping address details are required');
-      }
-      return val.trim();
-    };
-
-    if (!addr || typeof addr !== 'object') {
-      throw new BadRequestException('Shipping address details are required');
-    }
-
-    const country =
-      typeof addr.country === 'string' && addr.country.trim().length > 0
-        ? addr.country.trim()
-        : 'Nepal';
-
-    return {
-      fullName: requireField(addr.fullName),
-      phone: requireField(addr.phone),
-      street: requireField(addr.street),
-      city: requireField(addr.city),
-      state: requireField(addr.state),
-      postalCode: requireField(addr.postalCode),
-      country,
-    };
+    return validateShippingAddressDto(dto?.shippingAddress);
   }
 }

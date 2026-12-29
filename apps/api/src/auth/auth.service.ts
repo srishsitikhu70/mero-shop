@@ -25,9 +25,12 @@ import {
   hashSessionToken,
   verifyPassword,
 } from './crypto.util.js';
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MIN_PASSWORD_LENGTH = 8;
+import {
+  validateCreateUserDto,
+  validateLoginDto,
+  validateRegisterDto,
+  validateUpdateUserDto,
+} from './dto/auth.dto.js';
 
 @Injectable()
 export class AuthService {
@@ -37,16 +40,14 @@ export class AuthService {
   ) {}
 
   async registerCustomer(dto: RegisterDto): Promise<AuthTokensResponse> {
-    const email = this.normalizeAndValidateEmail(dto?.email);
-    this.validatePassword(dto?.password);
-    const name = this.normalizeName(dto?.name);
+    const { email, password, name } = validateRegisterDto(dto);
 
     const existing = await this.authRepository.findUserByEmail(email);
     if (existing) {
       throw new ConflictException('An account with this email already exists');
     }
 
-    const passwordHash = await hashPassword(dto.password);
+    const passwordHash = await hashPassword(password);
     const user = await this.authRepository.createUser({
       email,
       name,
@@ -59,17 +60,14 @@ export class AuthService {
   }
 
   async login(dto: LoginDto): Promise<AuthTokensResponse> {
-    const email = this.normalizeAndValidateEmail(dto?.email);
-    if (typeof dto?.password !== 'string' || dto.password.length === 0) {
-      throw new BadRequestException('Password is required');
-    }
+    const { email, password } = validateLoginDto(dto);
 
     const user = await this.authRepository.findUserByEmail(email);
     if (!user) {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    const passwordValid = await verifyPassword(dto.password, user.passwordHash);
+    const passwordValid = await verifyPassword(password, user.passwordHash);
     if (!passwordValid) {
       throw new UnauthorizedException('Invalid email or password');
     }
@@ -116,21 +114,14 @@ export class AuthService {
   }
 
   async createUserByAdmin(dto: CreateUserDto): Promise<SanitizedUser> {
-    const email = this.normalizeAndValidateEmail(dto?.email);
-    this.validatePassword(dto?.password);
-    const name = this.normalizeName(dto?.name);
-    const role = dto?.role ?? Role.STAFF;
-
-    if (!Object.values(Role).includes(role)) {
-      throw new BadRequestException('Invalid role');
-    }
+    const { email, password, name, role } = validateCreateUserDto(dto);
 
     const existing = await this.authRepository.findUserByEmail(email);
     if (existing) {
       throw new ConflictException('An account with this email already exists');
     }
 
-    const passwordHash = await hashPassword(dto.password);
+    const passwordHash = await hashPassword(password);
     const user = await this.authRepository.createUser({
       email,
       name,
@@ -188,19 +179,13 @@ export class AuthService {
       throw new NotFoundException('User not found');
     }
 
-    if (dto?.role !== undefined && !Object.values(Role).includes(dto.role)) {
-      throw new BadRequestException('Invalid role');
-    }
-
-    if (dto?.isActive !== undefined && typeof dto.isActive !== 'boolean') {
-      throw new BadRequestException('isActive must be a boolean');
-    }
+    const validated = validateUpdateUserDto(dto);
 
     if (actorId !== undefined && userId === actorId) {
-      if (dto?.isActive === false) {
+      if (validated.isActive === false) {
         throw new BadRequestException('You cannot deactivate your own account');
       }
-      if (dto?.role !== undefined && dto.role !== existing.role) {
+      if (validated.role !== undefined && validated.role !== existing.role) {
         throw new BadRequestException('You cannot change your own role');
       }
     }
@@ -208,18 +193,15 @@ export class AuthService {
     const losesAdminAccess =
       existing.role === Role.ADMIN &&
       existing.isActive &&
-      ((dto?.role !== undefined && dto.role !== Role.ADMIN) || dto?.isActive === false);
+      ((validated.role !== undefined && validated.role !== Role.ADMIN) ||
+        validated.isActive === false);
     if (losesAdminAccess) {
       await this.ensureAnotherActiveAdminExists(userId);
     }
 
-    const updated = await this.authRepository.updateUser(userId, {
-      name: dto?.name !== undefined ? this.normalizeName(dto.name) : undefined,
-      role: dto?.role,
-      isActive: dto?.isActive,
-    });
+    const updated = await this.authRepository.updateUser(userId, validated);
 
-    if (dto?.isActive === false) {
+    if (validated.isActive === false) {
       await this.authRepository.deleteSessionsByUserId(userId);
     }
 
@@ -292,32 +274,5 @@ export class AuthService {
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     };
-  }
-
-  private normalizeAndValidateEmail(rawEmail: unknown): string {
-    if (typeof rawEmail !== 'string') {
-      throw new BadRequestException('Email is required');
-    }
-    const email = rawEmail.trim().toLowerCase();
-    if (!EMAIL_REGEX.test(email)) {
-      throw new BadRequestException('Invalid email format');
-    }
-    return email;
-  }
-
-  private validatePassword(password: unknown): void {
-    if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
-      throw new BadRequestException(
-        `Password must be at least ${MIN_PASSWORD_LENGTH} characters long`,
-      );
-    }
-  }
-
-  private normalizeName(rawName: unknown): string | null {
-    if (typeof rawName !== 'string') {
-      return null;
-    }
-    const trimmed = rawName.trim();
-    return trimmed.length > 0 ? trimmed : null;
   }
 }

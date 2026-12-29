@@ -448,11 +448,11 @@ function CheckoutContent() {
               <h2 className="text-lg font-semibold text-zinc-900">Order Summary</h2>
               <ul className="mt-4 divide-y divide-zinc-100 text-sm">
                 {items.map((item) => (
-                  <li key={item.variantId} className="flex justify-between py-2.5">
+                  <li key={item.variantId} className="flex justify-between gap-4 py-2.5">
                     <span className="text-zinc-700">
                       {item.quantity} × {item.productName} ({item.variantName})
                     </span>
-                    <span className="font-medium text-zinc-900">
+                    <span className="shrink-0 whitespace-nowrap font-medium text-zinc-900">
                       {formatCurrency(item.price * item.quantity)}
                     </span>
                   </li>

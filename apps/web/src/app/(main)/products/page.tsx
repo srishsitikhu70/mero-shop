@@ -8,7 +8,6 @@ import { FolderTree, Loader2, Search, SlidersHorizontal, X } from 'lucide-react'
 import { Loader } from '@/components/Loader';
 import { ProductCard } from '@/components/ProductCard';
 import { StarRating } from '@/components/StarRating';
-import { useStoreSettings } from '@/components/StoreSettingsProvider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -29,7 +28,6 @@ function normalizeSort(raw: string | null): ProductSort {
 }
 
 function CatalogContent() {
-  const { storeName } = useStoreSettings();
   const searchParams = useSearchParams();
   const router = useRouter();
 
@@ -204,14 +202,11 @@ function CatalogContent() {
         <section className="rounded-2xl border border-zinc-200 bg-white p-6 sm:p-8">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-emerald-600">
-                {storeName} Storefront
-              </p>
-              <h1 className="mt-1 text-3xl font-bold tracking-tight text-zinc-900 sm:text-4xl">
+              <h1 className="text-3xl font-bold tracking-tight text-zinc-900 sm:text-4xl">
                 Explore Our Products
               </h1>
               <p className="mt-1.5 text-sm text-zinc-600">
-                {total} {total === 1 ? 'product' : 'products'} available with COD &amp; PayBridge.
+                {total} {total === 1 ? 'product' : 'products'} available
               </p>
             </div>
           </div>

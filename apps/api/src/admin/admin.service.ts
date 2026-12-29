@@ -5,64 +5,30 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { parseStock } from '../common/dto/validation.util.js';
 import { OrderStatus, PaymentStatus } from '../generated/prisma/enums.js';
 import { SearchService } from '../search/search.service.js';
 import { AdminRepository } from './admin.repository.js';
+import {
+  type CreateAdminCategoryDto,
+  type CreateAdminProductDto,
+  type CreateAdminVariantDto,
+  type UpdateAdminCategoryDto,
+  type UpdateAdminProductDto,
+  validateCreateCategoryDto,
+  validateCreateProductDto,
+  validateCreateVariantDto,
+  validateUpdateCategoryDto,
+  validateUpdateProductDto,
+} from './dto/admin.dto.js';
 
-export interface CreateAdminProductDto {
-  name: string;
-  slug?: string;
-  description: string;
-  basePrice: number | string;
-  categoryId: number;
-  images?: string[];
-  isFeatured?: boolean;
-  isFlashSale?: boolean;
-  variants: Array<{
-    sku: string;
-    name: string;
-    size?: string;
-    color?: string;
-    imageUrl?: string;
-    ImageUrl?: string;
-    price: number | string;
-    stock: number;
-  }>;
-}
-
-export interface UpdateAdminProductDto {
-  name?: string;
-  description?: string;
-  basePrice?: number | string;
-  categoryId?: number;
-  isActive?: boolean;
-  isFeatured?: boolean;
-  isFlashSale?: boolean;
-  images?: string[];
-}
-
-export interface CreateAdminCategoryDto {
-  name: string;
-  description?: string;
-  imageUrl?: string;
-}
-
-export interface UpdateAdminCategoryDto {
-  name?: string;
-  description?: string;
-  imageUrl?: string;
-}
-
-export interface CreateAdminVariantDto {
-  sku: string;
-  name: string;
-  size?: string;
-  color?: string;
-  imageUrl?: string;
-  ImageUrl?: string;
-  price: number | string;
-  stock: number;
-}
+export type {
+  CreateAdminCategoryDto,
+  CreateAdminProductDto,
+  CreateAdminVariantDto,
+  UpdateAdminCategoryDto,
+  UpdateAdminProductDto,
+};
 
 const VALID_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   [OrderStatus.PENDING]: [OrderStatus.CONFIRMED, OrderStatus.CANCELLED],
@@ -145,29 +111,6 @@ export class AdminService {
     return this.adminRepository.listProducts();
   }
 
-  private parsePrice(raw: unknown, field = 'Price'): string {
-    const num = Number(raw);
-    if (!Number.isFinite(num) || num < 0) {
-      throw new BadRequestException(`${field} must be a non-negative number`);
-    }
-    return num.toFixed(2);
-  }
-
-  private parseStock(raw: unknown): number {
-    const num = Number(raw);
-    if (!Number.isInteger(num) || num < 0) {
-      throw new BadRequestException('Stock must be a non-negative integer');
-    }
-    return num;
-  }
-
-  private requireText(raw: unknown, field: string): string {
-    if (typeof raw !== 'string' || raw.trim().length === 0) {
-      throw new BadRequestException(`${field} is required`);
-    }
-    return raw.trim();
-  }
-
   private makeSlug(raw: string, fallbackPrefix: string): string {
     const base = raw
       .trim()
@@ -190,40 +133,9 @@ export class AdminService {
   }
 
   async createProduct(dto: CreateAdminProductDto) {
-    const name = this.requireText(dto?.name, 'Product name');
-    const description = this.requireText(dto?.description, 'Product description');
-    const basePrice = this.parsePrice(dto?.basePrice, 'Base price');
-    const categoryId = Number(dto?.categoryId);
-    if (!Number.isInteger(categoryId) || categoryId <= 0) {
-      throw new BadRequestException('Valid categoryId is required');
-    }
-    if (!Array.isArray(dto.variants) || dto.variants.length === 0) {
-      throw new BadRequestException('At least one product variant is required');
-    }
-
-    const variantsData = dto.variants.map((v) => ({
-      sku: this.requireText(v?.sku, 'Variant SKU'),
-      name: this.requireText(v?.name, 'Variant name'),
-      size: typeof v?.size === 'string' ? v.size.trim() || null : null,
-      color: typeof v?.color === 'string' ? v.color.trim() || null : null,
-      ImageUrl:
-        (typeof v?.imageUrl === 'string' ? v.imageUrl.trim() : '') ||
-        (typeof v?.ImageUrl === 'string' ? v.ImageUrl.trim() : '') ||
-        null,
-      price: this.parsePrice(v?.price ?? dto.basePrice, 'Variant price'),
-      stock: this.parseStock(v?.stock),
-    }));
-
-    const images = Array.isArray(dto.images)
-      ? dto.images
-          .filter((url): url is string => typeof url === 'string' && url.trim().length > 0)
-          .map((url) => url.trim())
-      : [];
-
-    const slug = this.makeSlug(
-      typeof dto.slug === 'string' && dto.slug.trim() ? dto.slug : name,
-      'product',
-    );
+    const { name, description, basePrice, categoryId, images, isFeatured, isFlashSale, variants, rawSlug } =
+      validateCreateProductDto(dto);
+    const slug = this.makeSlug(rawSlug, 'product');
 
     try {
       const created = await this.adminRepository.createProduct({
@@ -234,10 +146,10 @@ export class AdminService {
         categoryId,
         images,
         isActive: true,
-        isFeatured: Boolean(dto.isFeatured),
-        isFlashSale: Boolean(dto.isFlashSale),
+        isFeatured,
+        isFlashSale,
         variants: {
-          create: variantsData,
+          create: variants,
         },
       });
 
@@ -254,51 +166,10 @@ export class AdminService {
       throw new NotFoundException('Product not found');
     }
 
-    const name = dto?.name !== undefined ? this.requireText(dto.name, 'Product name') : undefined;
-    const description =
-      dto?.description !== undefined
-        ? this.requireText(dto.description, 'Product description')
-        : undefined;
-    const basePrice =
-      dto?.basePrice !== undefined ? this.parsePrice(dto.basePrice, 'Base price') : undefined;
-    let categoryId: number | undefined;
-    if (dto?.categoryId !== undefined) {
-      categoryId = Number(dto.categoryId);
-      if (!Number.isInteger(categoryId) || categoryId <= 0) {
-        throw new BadRequestException('Valid categoryId is required');
-      }
-    }
-    if (dto?.isActive !== undefined && typeof dto.isActive !== 'boolean') {
-      throw new BadRequestException('isActive must be a boolean');
-    }
-    if (dto?.isFeatured !== undefined && typeof dto.isFeatured !== 'boolean') {
-      throw new BadRequestException('isFeatured must be a boolean');
-    }
-    if (dto?.isFlashSale !== undefined && typeof dto.isFlashSale !== 'boolean') {
-      throw new BadRequestException('isFlashSale must be a boolean');
-    }
-    const images =
-      dto?.images !== undefined
-        ? Array.isArray(dto.images)
-          ? dto.images
-              .filter((url): url is string => typeof url === 'string' && url.trim().length > 0)
-              .map((url) => url.trim())
-          : (() => {
-              throw new BadRequestException('images must be an array');
-            })()
-        : undefined;
+    const data = validateUpdateProductDto(dto);
 
     try {
-      const updated = await this.adminRepository.updateProduct(id, {
-        name,
-        description,
-        basePrice,
-        categoryId,
-        isActive: dto?.isActive,
-        isFeatured: dto?.isFeatured,
-        isFlashSale: dto?.isFlashSale,
-        images,
-      });
+      const updated = await this.adminRepository.updateProduct(id, data);
 
       await this.searchService?.indexProduct(updated);
       return updated;
@@ -329,7 +200,7 @@ export class AdminService {
   }
 
   async updateVariantStock(variantId: number, stock: number) {
-    const parsedStock = this.parseStock(stock);
+    const parsedStock = parseStock(stock);
 
     const existing = await this.adminRepository.findVariantById(variantId);
     if (!existing) {
@@ -344,24 +215,12 @@ export class AdminService {
     if (!product) {
       throw new NotFoundException('Product not found');
     }
-    const sku = this.requireText(dto?.sku, 'Variant SKU');
-    const name = this.requireText(dto?.name, 'Variant name');
-    const price = this.parsePrice(dto?.price ?? product.basePrice, 'Variant price');
-    const stock = this.parseStock(dto?.stock);
+    const data = validateCreateVariantDto(dto, product.basePrice.toString());
 
     try {
       return await this.adminRepository.createVariant({
         productId,
-        sku,
-        name,
-        size: typeof dto?.size === 'string' ? dto.size.trim() || null : null,
-        color: typeof dto?.color === 'string' ? dto.color.trim() || null : null,
-        ImageUrl:
-          (typeof dto?.imageUrl === 'string' ? dto.imageUrl.trim() : '') ||
-          (typeof dto?.ImageUrl === 'string' ? dto.ImageUrl.trim() : '') ||
-          null,
-        price,
-        stock,
+        ...data,
       });
     } catch (err) {
       this.rethrowPrismaError(err);
@@ -369,15 +228,13 @@ export class AdminService {
   }
 
   async createCategory(dto: CreateAdminCategoryDto) {
-    const name = this.requireText(dto?.name, 'Category name');
-    const slug = this.makeSlug(name, 'category');
+    const data = validateCreateCategoryDto(dto);
+    const slug = this.makeSlug(data.name, 'category');
 
     try {
       return await this.adminRepository.createCategory({
-        name,
+        ...data,
         slug,
-        description: typeof dto?.description === 'string' ? dto.description.trim() || null : null,
-        imageUrl: typeof dto?.imageUrl === 'string' ? dto.imageUrl.trim() || null : null,
       });
     } catch (err) {
       this.rethrowPrismaError(err);
@@ -390,26 +247,10 @@ export class AdminService {
       throw new NotFoundException('Category not found');
     }
 
-    const name = dto?.name !== undefined ? this.requireText(dto.name, 'Category name') : undefined;
-    const description =
-      dto?.description !== undefined
-        ? typeof dto.description === 'string'
-          ? dto.description.trim() || null
-          : null
-        : undefined;
-    const imageUrl =
-      dto?.imageUrl !== undefined
-        ? typeof dto.imageUrl === 'string'
-          ? dto.imageUrl.trim() || null
-          : null
-        : undefined;
+    const data = validateUpdateCategoryDto(dto);
 
     try {
-      return await this.adminRepository.updateCategory(id, {
-        name,
-        description,
-        imageUrl,
-      });
+      return await this.adminRepository.updateCategory(id, data);
     } catch (err) {
       this.rethrowPrismaError(err);
     }

@@ -18,22 +18,46 @@ export const editOrderSchema = z.object({
 export type EditOrderFormValues = z.infer<typeof editOrderSchema>;
 
 export const checkoutSchema = z.object({
-  fullName: z.string().trim(),
-  phone: z.string().trim(),
-  street: z.string().trim(),
-  city: z.string().trim(),
-  state: z.string().trim(),
-  postalCode: z.string().trim(),
-  deliveryNotes: z.string().trim(),
+  fullName: z.string().trim().max(50, 'Full name must be 50 characters or fewer'),
+  phone: z.string().trim().max(20, 'Phone number must be 20 characters or fewer'),
+  street: z.string().trim().max(150, 'Street address must be 150 characters or fewer'),
+  city: z.string().trim().max(50, 'City must be 50 characters or fewer'),
+  state: z.string().trim().max(50, 'State / Province must be 50 characters or fewer'),
+  postalCode: z.string().trim().max(20, 'Postal code must be 20 characters or fewer'),
+  deliveryNotes: z.string().trim().max(500, 'Delivery notes must be 500 characters or fewer'),
 });
 
 export type CheckoutFormValues = z.infer<typeof checkoutSchema>;
 
 export const shippingAddressRequiredSchema = z.object({
-  fullName: z.string().trim().min(1, 'Full name is required'),
-  phone: z.string().trim().min(1, 'Phone number is required'),
-  street: z.string().trim().min(1, 'Street address is required'),
-  city: z.string().trim().min(1, 'City is required'),
-  state: z.string().trim().min(1, 'State / Province is required'),
-  postalCode: z.string().trim().min(1, 'Postal code is required'),
+  fullName: z
+    .string()
+    .trim()
+    .min(1, 'Full name is required')
+    .max(50, 'Full name must be 50 characters or fewer'),
+  phone: z
+    .string()
+    .trim()
+    .min(1, 'Phone number is required')
+    .max(20, 'Phone number must be 20 characters or fewer'),
+  street: z
+    .string()
+    .trim()
+    .min(1, 'Street address is required')
+    .max(150, 'Street address must be 150 characters or fewer'),
+  city: z
+    .string()
+    .trim()
+    .min(1, 'City is required')
+    .max(50, 'City must be 50 characters or fewer'),
+  state: z
+    .string()
+    .trim()
+    .min(1, 'State / Province is required')
+    .max(50, 'State / Province must be 50 characters or fewer'),
+  postalCode: z
+    .string()
+    .trim()
+    .min(1, 'Postal code is required')
+    .max(20, 'Postal code must be 20 characters or fewer'),
 });

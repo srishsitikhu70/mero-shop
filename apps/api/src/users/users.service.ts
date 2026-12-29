@@ -1,10 +1,10 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Address } from '../generated/prisma/client.js';
+import {
+  validateCreateAddressDto,
+  validateUpdateAddressDto,
+  validateUpdateProfileDto,
+} from './dto/users.dto.js';
 import { UsersRepository, type UserWithAddresses } from './users.repository.js';
 import type { CreateAddressDto, UpdateAddressDto, UpdateProfileDto } from './users.types.js';
 
@@ -22,22 +22,7 @@ export class UsersService {
   }
 
   async updateProfile(userId: number, dto: UpdateProfileDto) {
-    const data: { name?: string | null; phone?: string | null } = {};
-    if (dto?.name !== undefined) {
-      if (typeof dto.name !== 'string') {
-        throw new BadRequestException('Name must be a string');
-      }
-      const trimmed = dto.name.trim();
-      data.name = trimmed.length > 0 ? trimmed : null;
-    }
-    if (dto?.phone !== undefined) {
-      if (typeof dto.phone !== 'string') {
-        throw new BadRequestException('Phone must be a string');
-      }
-      const trimmed = dto.phone.trim();
-      data.phone = trimmed.length > 0 ? trimmed : null;
-    }
-
+    const data = validateUpdateProfileDto(dto);
     const updated = await this.usersRepository.updateUserProfile(userId, data);
     return this.sanitizeProfile(updated);
   }
@@ -47,26 +32,8 @@ export class UsersService {
   }
 
   createAddress(userId: number, dto: CreateAddressDto): Promise<Address> {
-    const label = this.requireText(dto?.label, 'Label');
-    const fullName = this.requireText(dto?.fullName, 'Full name');
-    const phone = this.requireText(dto?.phone, 'Phone');
-    const street = this.requireText(dto?.street, 'Street');
-    const city = this.requireText(dto?.city, 'City');
-    const state = this.requireText(dto?.state, 'State');
-    const postalCode = this.requireText(dto?.postalCode, 'Postal code');
-    const country = dto?.country?.trim() || 'Nepal';
-
-    return this.usersRepository.createAddressWithDefault(userId, {
-      label,
-      fullName,
-      phone,
-      street,
-      city,
-      state,
-      postalCode,
-      country,
-      isDefault: dto?.isDefault,
-    });
+    const data = validateCreateAddressDto(dto);
+    return this.usersRepository.createAddressWithDefault(userId, data);
   }
 
   async updateAddress(
@@ -82,30 +49,8 @@ export class UsersService {
       throw new ForbiddenException('You do not own this address');
     }
 
-    const country =
-      dto?.country !== undefined
-        ? typeof dto.country === 'string'
-          ? dto.country.trim() || 'Nepal'
-          : (() => {
-              throw new BadRequestException('Country must be a string');
-            })()
-        : undefined;
-
-    return this.usersRepository.updateAddressWithDefault(userId, addressId, {
-      label: dto.label !== undefined ? this.requireText(dto.label, 'Label') : undefined,
-      fullName:
-        dto.fullName !== undefined ? this.requireText(dto.fullName, 'Full name') : undefined,
-      phone: dto.phone !== undefined ? this.requireText(dto.phone, 'Phone') : undefined,
-      street: dto.street !== undefined ? this.requireText(dto.street, 'Street') : undefined,
-      city: dto.city !== undefined ? this.requireText(dto.city, 'City') : undefined,
-      state: dto.state !== undefined ? this.requireText(dto.state, 'State') : undefined,
-      postalCode:
-        dto.postalCode !== undefined
-          ? this.requireText(dto.postalCode, 'Postal code')
-          : undefined,
-      country,
-      isDefault: dto.isDefault,
-    });
+    const data = validateUpdateAddressDto(dto);
+    return this.usersRepository.updateAddressWithDefault(userId, addressId, data);
   }
 
   async deleteAddress(userId: number, addressId: number): Promise<{ deleted: true }> {
@@ -138,12 +83,5 @@ export class UsersService {
       updatedAt: user.updatedAt,
       addresses: user.addresses,
     };
-  }
-
-  private requireText(value: unknown, field: string): string {
-    if (typeof value !== 'string' || value.trim().length === 0) {
-      throw new BadRequestException(`${field} is required`);
-    }
-    return value.trim();
   }
 }

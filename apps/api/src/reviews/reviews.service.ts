@@ -1,11 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { type CreateReviewDto, validateCreateReviewDto } from './dto/reviews.dto.js';
 import { ReviewsRepository } from './reviews.repository.js';
 
-export interface CreateReviewDto {
-  author?: string;
-  rating: number;
-  comment: string;
-}
+export type { CreateReviewDto };
 
 @Injectable()
 export class ReviewsService {
@@ -39,28 +36,7 @@ export class ReviewsService {
       throw new NotFoundException('Product not found');
     }
 
-    const rating = Number(dto?.rating);
-    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
-      throw new BadRequestException('Rating must be an integer between 1 and 5');
-    }
-
-    const comment = typeof dto?.comment === 'string' ? dto.comment.trim() : '';
-    if (!comment) {
-      throw new BadRequestException('Review comment is required');
-    }
-    if (comment.length > 2000) {
-      throw new BadRequestException('Review comment must be 2000 characters or fewer');
-    }
-
-    const providedAuthor = typeof dto?.author === 'string' ? dto.author.trim() : '';
-    const author = authUser ? authUser.name?.trim() || providedAuthor || 'Customer' : providedAuthor;
-
-    if (!author) {
-      throw new BadRequestException('Reviewer name is required');
-    }
-    if (author.length > 80) {
-      throw new BadRequestException('Reviewer name must be 80 characters or fewer');
-    }
+    const { author, rating, comment } = validateCreateReviewDto(dto, authUser);
 
     return this.reviewsRepository.createReview({
       productId: product.id,

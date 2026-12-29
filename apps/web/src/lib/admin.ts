@@ -68,6 +68,7 @@ export async function fetchAdminProducts(): Promise<Product[]> {
 
 export async function createAdminProduct(payload: {
   name: string;
+  slug?: string;
   description: string;
   basePrice: number;
   categoryId: number;

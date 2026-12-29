@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Injectable,
   InternalServerErrorException,
   Logger,
@@ -8,21 +7,14 @@ import {
 import { ConfigService } from '@nestjs/config';
 import nodemailer from 'nodemailer';
 import { SettingsService } from '../settings/settings.service.js';
+import { type ContactInquiryInput, validateContactInquiryDto } from './dto/contact.dto.js';
 
-export interface ContactInquiryInput {
-  name?: string;
-  email?: string;
-  productSlug?: string;
-  subject?: string;
-  message?: string;
-}
+export type { ContactInquiryInput };
 
 export interface ContactInquiryResult {
   success: true;
   message: string;
 }
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function escapeHtml(value: string): string {
   return value
@@ -43,24 +35,7 @@ export class ContactService {
   ) {}
 
   async sendInquiry(input: ContactInquiryInput): Promise<ContactInquiryResult> {
-    const name = input.name?.trim() ?? '';
-    const email = input.email?.trim() ?? '';
-    const productSlug = input.productSlug?.trim() ?? '';
-    const subject = input.subject?.trim() ?? '';
-    const message = input.message?.trim() ?? '';
-
-    if (!name) {
-      throw new BadRequestException('Your name is required');
-    }
-    if (!email || !EMAIL_PATTERN.test(email)) {
-      throw new BadRequestException('A valid email address is required');
-    }
-    if (!subject) {
-      throw new BadRequestException('Subject is required');
-    }
-    if (!message) {
-      throw new BadRequestException('Message is required');
-    }
+    const { name, email, productSlug, subject, message } = validateContactInquiryDto(input);
 
     const smtpUser = this.configService.get<string>('SMTP_USER')?.trim();
     const smtpPass = this.configService.get<string>('SMTP_PASS')?.trim();

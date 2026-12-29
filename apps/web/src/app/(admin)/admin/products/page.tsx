@@ -64,6 +64,7 @@ export default function AdminProductsPage() {
     resolver: zodResolver(createProductSchema),
     defaultValues: {
       name: '',
+      slug: '',
       description: '',
       price: '499.00',
       categoryId: '1',
@@ -148,6 +149,7 @@ export default function AdminProductsPage() {
     try {
       await createAdminProduct({
         name: values.name,
+        slug: values.slug.trim() ? values.slug.trim().toLowerCase() : undefined,
         description: values.description,
         basePrice: Number(values.price),
         categoryId: Number(values.categoryId),
@@ -167,6 +169,7 @@ export default function AdminProductsPage() {
       setShowProductDialog(false);
       productForm.reset({
         name: '',
+        slug: '',
         description: '',
         price: '499.00',
         categoryId: categories[0] ? String(categories[0].id) : '',
@@ -418,19 +421,36 @@ export default function AdminProductsPage() {
 
           <form noValidate onSubmit={productForm.handleSubmit(handleCreateProduct)} className="mt-4 space-y-4">
             <StatusAlert message={modalError} />
-            <div className="space-y-1.5">
-              <Label htmlFor="prod-name">Product Name</Label>
-              <Input
-                id="prod-name"
-                type="text"
-                placeholder="e.g. Classic Cotton Tee"
-                {...productForm.register('name')}
-              />
-              {productForm.formState.errors.name && (
-                <p className="text-xs text-red-600">
-                  {productForm.formState.errors.name.message}
-                </p>
-              )}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="prod-name">Product Name</Label>
+                <Input
+                  id="prod-name"
+                  type="text"
+                  placeholder="e.g. Classic Cotton Tee"
+                  {...productForm.register('name')}
+                />
+                {productForm.formState.errors.name && (
+                  <p className="text-xs text-red-600">
+                    {productForm.formState.errors.name.message}
+                  </p>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="prod-slug">Short Name (Slug)</Label>
+                <Input
+                  id="prod-slug"
+                  type="text"
+                  placeholder="e.g. tee"
+                  maxLength={5}
+                  {...productForm.register('slug')}
+                />
+                {productForm.formState.errors.slug && (
+                  <p className="text-xs text-red-600">
+                    {productForm.formState.errors.slug.message}
+                  </p>
+                )}
+              </div>
             </div>
 
             <div className="space-y-1.5">

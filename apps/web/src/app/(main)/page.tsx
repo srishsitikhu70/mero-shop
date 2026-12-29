@@ -6,14 +6,10 @@ import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRight,
-  Banknote,
   ChevronLeft,
   ChevronRight,
   Clock,
   FolderTree,
-  ShieldCheck,
-  Sparkles,
-  Truck,
   Zap,
 } from 'lucide-react';
 import { ProductCard } from '@/components/ProductCard';
@@ -110,10 +106,9 @@ export default function HomePage() {
                     className="grid w-full shrink-0 grid-cols-1 items-center gap-8 md:grid-cols-2"
                   >
                     <div className="space-y-4">
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 px-3 py-1 text-xs font-semibold text-amber-300">
-                        <Sparkles className="h-3.5 w-3.5" />
-                        Featured Spotlight · {featuredItem.category.name}
-                      </span>
+                      <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">
+                        Featured &middot; {featuredItem.category.name}
+                      </p>
                       <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
                         {featuredItem.name}
                       </h2>
@@ -154,13 +149,12 @@ export default function HomePage() {
           ) : (
             <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
               <div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 px-3 py-1 text-xs font-semibold text-amber-300">
-                  <Sparkles className="h-3.5 w-3.5" />
+                <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
                   Featured Collection
-                </span>
-                <h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
-                  Handpicked essentials, delivered with Cash on Delivery.
                 </h2>
+                <p className="mt-1.5 text-sm text-zinc-400">
+                  Handpicked essentials, delivered with Cash on Delivery.
+                </p>
               </div>
               <Link
                 href="/products"
@@ -268,13 +262,9 @@ export default function HomePage() {
       )}
 
       <section className="mt-10 border-y border-zinc-200 bg-white">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 px-6 py-16 lg:grid-cols-2">
-          <div>
-            <span className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-              <Banknote className="h-3.5 w-3.5" />
-              100% Cash on Delivery Available
-            </span>
-            <h1 className="mt-4 text-4xl font-bold tracking-tight text-zinc-900 sm:text-5xl">
+        <div className="mx-auto max-w-6xl px-6 py-14">
+          <div className="max-w-2xl">
+            <h1 className="text-4xl font-bold tracking-tight text-zinc-900 sm:text-5xl">
               Everyday essentials, delivered to your door.
             </h1>
             <p className="mt-4 text-base leading-7 text-zinc-600">
@@ -295,36 +285,6 @@ export default function HomePage() {
               >
                 Ask about products
               </Link>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:grid-cols-1">
-            <div className="flex items-start gap-4 rounded-2xl border border-zinc-200 bg-zinc-50 p-5">
-              <Banknote className="mt-0.5 h-6 w-6 shrink-0 text-zinc-900" />
-              <div>
-                <h3 className="text-sm font-semibold text-zinc-900">COD &amp; Online Payments</h3>
-                <p className="mt-1 text-sm text-zinc-600">
-                  Pay in cash on delivery or securely online via PayBridge at checkout.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-start gap-4 rounded-2xl border border-zinc-200 bg-zinc-50 p-5">
-              <Truck className="mt-0.5 h-6 w-6 shrink-0 text-zinc-900" />
-              <div>
-                <h3 className="text-sm font-semibold text-zinc-900">Real-Time Stock</h3>
-                <p className="mt-1 text-sm text-zinc-600">
-                  Every variant shows live warehouse availability before you order.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-start gap-4 rounded-2xl border border-zinc-200 bg-zinc-50 p-5">
-              <ShieldCheck className="mt-0.5 h-6 w-6 shrink-0 text-zinc-900" />
-              <div>
-                <h3 className="text-sm font-semibold text-zinc-900">Easy Order Tracking</h3>
-                <p className="mt-1 text-sm text-zinc-600">
-                  Track status from Confirmed to Shipped to Delivered in your account.
-                </p>
-              </div>
             </div>
           </div>
         </div>
