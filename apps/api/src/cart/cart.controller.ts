@@ -11,7 +11,7 @@ import {
 } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { SessionAuthGuard } from '../auth/guards/session-auth.guard.js';
 import {
   CartService,
   type AddCartItemDto,
@@ -20,7 +20,7 @@ import {
 } from './cart.service.js';
 
 @Controller('cart')
-@UseGuards(JwtAuthGuard)
+@UseGuards(SessionAuthGuard)
 export class CartController {
   constructor(private readonly cartService: CartService) {}
 

@@ -9,7 +9,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { SessionAuthGuard } from '../auth/guards/session-auth.guard.js';
 import { OrderStatus, PaymentStatus } from '../generated/prisma/enums.js';
 import { Permissions } from '../rbac/decorators/permissions.decorator.js';
 import { PermissionsGuard } from '../rbac/guards/permissions.guard.js';
@@ -23,7 +23,7 @@ import {
 } from './admin.service.js';
 
 @Controller('admin')
-@UseGuards(JwtAuthGuard, PermissionsGuard)
+@UseGuards(SessionAuthGuard, PermissionsGuard)
 export class AdminController {
   constructor(private readonly adminService: AdminService) {}
 

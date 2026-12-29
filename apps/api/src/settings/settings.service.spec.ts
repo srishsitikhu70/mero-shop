@@ -1,23 +1,21 @@
-import { describe, expect, it, vi } from 'vitest';
 import { BadRequestException } from '@nestjs/common';
-import type { PrismaService } from '../prisma/prisma.service.js';
+import { describe, expect, it, vi } from 'vitest';
+import type { SettingsRepository } from './settings.repository.js';
 import { DEFAULT_STORE_SETTINGS, SettingsService } from './settings.service.js';
 
-function makePrisma(overrides?: {
-  findUnique?: ReturnType<typeof vi.fn>;
+function makeRepository(overrides?: {
+  findById?: ReturnType<typeof vi.fn>;
   upsert?: ReturnType<typeof vi.fn>;
-}): PrismaService {
+}): SettingsRepository {
   return {
-    storeSetting: {
-      findUnique: overrides?.findUnique ?? vi.fn().mockResolvedValue(null),
-      upsert: overrides?.upsert ?? vi.fn(),
-    },
-  } as unknown as PrismaService;
+    findById: overrides?.findById ?? vi.fn().mockResolvedValue(null),
+    upsert: overrides?.upsert ?? vi.fn(),
+  } as unknown as SettingsRepository;
 }
 
 describe('SettingsService', () => {
   it('returns default settings when no database record exists', async () => {
-    const service = new SettingsService(makePrisma());
+    const service = new SettingsService(makeRepository());
     const result = await service.getSettings();
     expect(result).toEqual({
       ...DEFAULT_STORE_SETTINGS,
@@ -26,7 +24,7 @@ describe('SettingsService', () => {
   });
 
   it('rejects empty store name or invalid logo URL', async () => {
-    const service = new SettingsService(makePrisma());
+    const service = new SettingsService(makeRepository());
     await expect(service.updateSettings({ storeName: '   ' })).rejects.toThrow(
       BadRequestException,
     );
@@ -44,7 +42,7 @@ describe('SettingsService', () => {
       logoUrl: 'https://res.cloudinary.com/demo/image/upload/logo.png',
       updatedAt: now,
     });
-    const service = new SettingsService(makePrisma({ upsert }));
+    const service = new SettingsService(makeRepository({ upsert }));
 
     const result = await service.updateSettings({
       storeName: '  Kathmandu Goods  ',

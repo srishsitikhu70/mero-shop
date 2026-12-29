@@ -13,7 +13,7 @@ import { extractSessionToken, hashSessionToken } from '../crypto.util.js';
 type RequestWithUser = Request & { user?: AuthenticatedUser };
 
 @Injectable()
-export class JwtAuthGuard implements CanActivate {
+export class SessionAuthGuard implements CanActivate {
   constructor(@Optional() private readonly prisma?: PrismaService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {

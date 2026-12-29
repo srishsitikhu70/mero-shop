@@ -11,12 +11,12 @@ import {
 } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { SessionAuthGuard } from '../auth/guards/session-auth.guard.js';
 import { UsersService } from './users.service.js';
 import type { CreateAddressDto, UpdateAddressDto, UpdateProfileDto } from './users.types.js';
 
 @Controller('users')
-@UseGuards(JwtAuthGuard)
+@UseGuards(SessionAuthGuard)
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 

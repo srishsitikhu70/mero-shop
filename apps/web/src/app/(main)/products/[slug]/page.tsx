@@ -25,9 +25,9 @@ import {
   createProductReview,
   fetchProductBySlug,
   fetchProductReviews,
-  formatPrice,
   type ProductVariant,
 } from '@/lib/catalog';
+import { formatCurrency } from '@/lib/currency';
 import { reviewSchema, type ReviewFormValues } from '@/schemas/review.schema';
 import { useCartStore } from '@/store/cart';
 
@@ -215,7 +215,7 @@ function ProductDetailContent() {
                 />
               </div>
               <p className="mt-3 text-2xl font-bold text-zinc-900">
-                {formatPrice(selectedVariant?.price ?? product.basePrice)}
+                {formatCurrency(selectedVariant?.price ?? product.basePrice)}
               </p>
 
               <p className="mt-4 text-sm leading-6 text-zinc-600">{product.description}</p>

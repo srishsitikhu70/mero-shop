@@ -22,7 +22,8 @@ import {
   ProductGridSkeleton,
 } from '@/components/ui/skeleton';
 import { useStoreSettings } from '@/components/StoreSettingsProvider';
-import { fetchCategories, fetchProducts, formatPrice } from '@/lib/catalog';
+import { fetchCategories, fetchProducts } from '@/lib/catalog';
+import { formatCurrency } from '@/lib/currency';
 
 function getRemaining24hSeconds(): number {
   const now = new Date();
@@ -121,7 +122,7 @@ export default function HomePage() {
                       </p>
                       <div className="flex flex-wrap items-center gap-4 pt-2">
                         <span className="text-2xl font-bold text-white">
-                          {formatPrice(featuredItem.basePrice)}
+                          {formatCurrency(featuredItem.basePrice)}
                         </span>
                         <Link
                           href={`/products/${featuredItem.slug}`}

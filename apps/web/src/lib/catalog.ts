@@ -1,5 +1,4 @@
 import { api } from '@/lib/api';
-import { formatCurrency } from '@/lib/currency';
 
 export interface Category {
   id: number;
@@ -67,10 +66,6 @@ export interface PaginatedProducts {
 }
 
 export type ProductSort = 'newest' | 'price_asc' | 'price_desc';
-
-export function formatPrice(value: string | number): string {
-  return formatCurrency(value);
-}
 
 export async function fetchCategories(): Promise<Category[]> {
   const { data } = await api.get<Category[]>('/categories');

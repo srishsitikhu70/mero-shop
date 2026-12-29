@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { listAddresses } from '@/lib/auth';
-import { formatPrice } from '@/lib/catalog';
+import { formatCurrency } from '@/lib/currency';
 import {
   checkoutOrder,
   guestCheckoutOrder,
@@ -215,7 +215,7 @@ function CheckoutContent() {
                   Order Total
                 </h3>
                 <p className="mt-2 text-2xl font-bold text-zinc-900">
-                  {formatPrice(guestOrder.total)}
+                  {formatCurrency(guestOrder.total)}
                 </p>
                 <p className="mt-1 text-xs text-zinc-500">
                   Save your order number ({guestOrder.orderNumber}) for delivery reference.
@@ -453,7 +453,7 @@ function CheckoutContent() {
                       {item.quantity} × {item.productName} ({item.variantName})
                     </span>
                     <span className="font-medium text-zinc-900">
-                      {formatPrice(item.price * item.quantity)}
+                      {formatCurrency(item.price * item.quantity)}
                     </span>
                   </li>
                 ))}
@@ -462,15 +462,15 @@ function CheckoutContent() {
               <div className="mt-4 space-y-2 border-t border-zinc-100 pt-4 text-sm">
                 <div className="flex justify-between text-zinc-600">
                   <span>Subtotal</span>
-                  <span>{formatPrice(subtotal)}</span>
+                  <span>{formatCurrency(subtotal)}</span>
                 </div>
                 <div className="flex justify-between text-zinc-600">
                   <span>Shipping</span>
-                  <span>{shippingFee === 0 ? 'Free' : formatPrice(shippingFee)}</span>
+                  <span>{shippingFee === 0 ? 'Free' : formatCurrency(shippingFee)}</span>
                 </div>
                 <div className="flex justify-between border-t border-zinc-100 pt-2 text-base font-bold text-zinc-900">
                   <span>Total ({paymentMethod === 'PAYBRIDGE' ? 'PayBridge' : 'COD'})</span>
-                  <span>{formatPrice(total)}</span>
+                  <span>{formatCurrency(total)}</span>
                 </div>
               </div>
 

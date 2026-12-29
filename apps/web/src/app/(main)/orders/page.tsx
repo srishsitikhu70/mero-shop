@@ -7,7 +7,7 @@ import { Package } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { OrderListSkeleton } from '@/components/ui/skeleton';
 import { RoleGuard } from '@/components/RoleGuard';
-import { formatPrice } from '@/lib/catalog';
+import { formatCurrency } from '@/lib/currency';
 import { cancelOrder, listMyOrders, type Order } from '@/lib/orders';
 
 function OrdersContent() {
@@ -110,7 +110,7 @@ function OrdersContent() {
                       {order.paymentMethod === 'PAYBRIDGE' ? 'PayBridge' : 'COD'}: {order.paymentStatus}
                     </span>
                     <span className="text-sm font-bold text-zinc-900">
-                      {formatPrice(order.total)}
+                      {formatCurrency(order.total)}
                     </span>
                   </div>
                 </div>
@@ -119,7 +119,7 @@ function OrdersContent() {
                   {order.items.map((item) => (
                     <li key={item.id}>
                       {item.quantity} × {item.productName} ({item.variantName}) —{' '}
-                      {formatPrice(item.unitPrice)}
+                      {formatCurrency(item.unitPrice)}
                     </li>
                   ))}
                 </ul>

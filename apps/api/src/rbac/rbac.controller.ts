@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { SessionAuthGuard } from '../auth/guards/session-auth.guard.js';
 import { Role } from '../generated/prisma/enums.js';
 import { Permissions } from './decorators/permissions.decorator.js';
 import { PermissionsGuard } from './guards/permissions.guard.js';
@@ -19,7 +19,7 @@ export class RbacController {
   constructor(private readonly rbacService: RbacService) {}
 
   @Get('me')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(SessionAuthGuard)
   async getMyPermissions(@CurrentUser() user: AuthenticatedUser) {
     const permissions = await this.rbacService.getPermissionsForRole(user.role);
     return {
@@ -29,21 +29,21 @@ export class RbacController {
   }
 
   @Get('permissions')
-  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @UseGuards(SessionAuthGuard, PermissionsGuard)
   @Permissions('roles:read')
   listPermissions() {
     return this.rbacService.listPermissions();
   }
 
   @Get('roles')
-  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @UseGuards(SessionAuthGuard, PermissionsGuard)
   @Permissions('roles:read')
   listRoles() {
     return this.rbacService.listRolesWithPermissions();
   }
 
   @Patch('roles/:role/permissions')
-  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @UseGuards(SessionAuthGuard, PermissionsGuard)
   @Permissions('roles:write')
   updateRolePermissions(
     @Param('role') role: Role,

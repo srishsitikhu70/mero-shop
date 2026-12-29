@@ -3,7 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { describe, expect, it, vi } from 'vitest';
 import { Role } from '../generated/prisma/enums.js';
 import { hashSessionToken } from './crypto.util.js';
-import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
+import { SessionAuthGuard } from './guards/session-auth.guard.js';
 import { RolesGuard } from './guards/roles.guard.js';
 
 function createHttpContext(request: Record<string, unknown>): ExecutionContext {
@@ -16,7 +16,7 @@ function createHttpContext(request: Record<string, unknown>): ExecutionContext {
   } as unknown as ExecutionContext;
 }
 
-describe('JwtAuthGuard & RolesGuard', () => {
+describe('SessionAuthGuard & RolesGuard', () => {
   it('allows valid DB session token from Bearer header and attaches user', async () => {
     const rawToken = 'valid-session-token-1';
     const prisma = {
@@ -35,7 +35,7 @@ describe('JwtAuthGuard & RolesGuard', () => {
         deleteMany: vi.fn(),
       },
     };
-    const guard = new JwtAuthGuard(prisma as never);
+    const guard = new SessionAuthGuard(prisma as never);
     const request: Record<string, unknown> = {
       headers: { authorization: `Bearer ${rawToken}` },
     };
@@ -76,7 +76,7 @@ describe('JwtAuthGuard & RolesGuard', () => {
         deleteMany: vi.fn(),
       },
     };
-    const guard = new JwtAuthGuard(prisma as never);
+    const guard = new SessionAuthGuard(prisma as never);
     const request: Record<string, unknown> = {
       headers: { cookie: `other=1; accessToken=${rawToken}` },
     };
@@ -107,7 +107,7 @@ describe('JwtAuthGuard & RolesGuard', () => {
         deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
     };
-    const guard = new JwtAuthGuard(prisma as never);
+    const guard = new SessionAuthGuard(prisma as never);
 
     await expect(
       guard.canActivate(createHttpContext({ headers: { authorization: 'Bearer expired' } })),
@@ -145,7 +145,7 @@ describe('JwtAuthGuard & RolesGuard', () => {
         deleteMany: vi.fn(),
       },
     };
-    const guard = new JwtAuthGuard(prisma as never);
+    const guard = new SessionAuthGuard(prisma as never);
 
     await expect(
       guard.canActivate(createHttpContext({ headers: { authorization: 'Bearer tok' } })),
@@ -165,7 +165,7 @@ describe('JwtAuthGuard & RolesGuard', () => {
         deleteMany: vi.fn(),
       },
     };
-    const guard = new JwtAuthGuard(prisma as never);
+    const guard = new SessionAuthGuard(prisma as never);
 
     await expect(guard.canActivate(createHttpContext({ headers: {} }))).rejects.toThrow(
       UnauthorizedException,

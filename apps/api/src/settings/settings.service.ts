@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { SettingsRepository } from './settings.repository.js';
 
 export interface StoreSettingsDto {
   storeName: string;
@@ -25,12 +25,10 @@ const STORE_SETTINGS_ID = 1;
 
 @Injectable()
 export class SettingsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly settingsRepository: SettingsRepository) {}
 
   async getSettings(): Promise<StoreSettingsDto> {
-    const existing = await this.prisma.storeSetting.findUnique({
-      where: { id: STORE_SETTINGS_ID },
-    });
+    const existing = await this.settingsRepository.findById(STORE_SETTINGS_ID);
 
     if (!existing) {
       return {
@@ -87,19 +85,10 @@ export class SettingsService {
       }
     }
 
-    const saved = await this.prisma.storeSetting.upsert({
-      where: { id: STORE_SETTINGS_ID },
-      create: {
-        id: STORE_SETTINGS_ID,
-        storeName,
-        storeDescription,
-        logoUrl,
-      },
-      update: {
-        storeName,
-        storeDescription,
-        logoUrl,
-      },
+    const saved = await this.settingsRepository.upsert(STORE_SETTINGS_ID, {
+      storeName,
+      storeDescription,
+      logoUrl,
     });
 
     return {

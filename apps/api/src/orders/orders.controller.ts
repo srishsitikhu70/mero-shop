@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { SessionAuthGuard } from '../auth/guards/session-auth.guard.js';
 import {
   OrdersService,
   type CheckoutDto,
@@ -31,19 +31,19 @@ export class OrdersController {
   }
 
   @Post('checkout')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(SessionAuthGuard)
   checkout(@CurrentUser() user: AuthenticatedUser, @Body() body: CheckoutDto) {
     return this.ordersService.checkout(user.sub, body);
   }
 
   @Get()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(SessionAuthGuard)
   listMyOrders(@CurrentUser() user: AuthenticatedUser) {
     return this.ordersService.listMyOrders(user.sub);
   }
 
   @Get(':id')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(SessionAuthGuard)
   getMyOrder(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseIntPipe) id: number,
@@ -52,7 +52,7 @@ export class OrdersController {
   }
 
   @Post(':id/cancel')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(SessionAuthGuard)
   cancelOrder(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseIntPipe) id: number,

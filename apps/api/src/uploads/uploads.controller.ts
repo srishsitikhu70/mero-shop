@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { SessionAuthGuard } from '../auth/guards/session-auth.guard.js';
 import { RbacService } from '../rbac/rbac.service.js';
 import { UploadsService } from './uploads.service.js';
 
@@ -19,7 +19,7 @@ export class UploadsController {
   ) {}
 
   @Post('cloudinary-signature')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(SessionAuthGuard)
   async getCloudinarySignature(
     @CurrentUser() user: AuthenticatedUser,
     @Body() body: { folder?: string },

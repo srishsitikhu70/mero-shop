@@ -34,7 +34,7 @@ import type {
 import { AuthService } from './auth.service.js';
 import { extractSessionToken } from './crypto.util.js';
 import { CurrentUser } from './decorators/current-user.decorator.js';
-import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
+import { SessionAuthGuard } from './guards/session-auth.guard.js';
 
 function getSessionCookieOptions(): CookieOptions {
   const isCrossSiteHttps =
@@ -89,20 +89,20 @@ export class AuthController {
   }
 
   @Get('me')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(SessionAuthGuard)
   me(@CurrentUser() user: AuthenticatedUser) {
     return this.authService.getProfile(user.sub);
   }
 
   @Post('staff')
-  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @UseGuards(SessionAuthGuard, PermissionsGuard)
   @Permissions('users:write')
   createStaffOrAdmin(@Body() body: CreateUserDto) {
     return this.authService.createUserByAdmin(body);
   }
 
   @Get('users')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(SessionAuthGuard)
   async listUsers(@CurrentUser() user: AuthenticatedUser, @Query('role') role?: Role) {
     const perms = this.rbacService
       ? await this.rbacService.getPermissionsForRole(user.role)
@@ -123,7 +123,7 @@ export class AuthController {
   }
 
   @Get('roles')
-  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @UseGuards(SessionAuthGuard, PermissionsGuard)
   @Permissions('roles:read')
   listRoles() {
     if (this.rbacService) {
@@ -133,7 +133,7 @@ export class AuthController {
   }
 
   @Patch('users/:id/status')
-  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @UseGuards(SessionAuthGuard, PermissionsGuard)
   @Permissions('users:write')
   updateUserStatus(
     @CurrentUser() actor: AuthenticatedUser,
@@ -144,7 +144,7 @@ export class AuthController {
   }
 
   @Patch('users/:id')
-  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @UseGuards(SessionAuthGuard, PermissionsGuard)
   @Permissions('users:write')
   updateUser(
     @CurrentUser() actor: AuthenticatedUser,
@@ -155,7 +155,7 @@ export class AuthController {
   }
 
   @Delete('users/:id')
-  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @UseGuards(SessionAuthGuard, PermissionsGuard)
   @Permissions('users:write')
   deleteUser(
     @CurrentUser() actor: AuthenticatedUser,

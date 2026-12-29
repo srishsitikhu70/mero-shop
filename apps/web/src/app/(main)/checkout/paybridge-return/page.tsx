@@ -6,7 +6,7 @@ import { Suspense, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, Loader2, XCircle } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
-import { formatPrice } from '@/lib/catalog';
+import { formatCurrency } from '@/lib/currency';
 import { verifyPayBridgeOrder } from '@/lib/orders';
 import { useCartStore } from '@/store/cart';
 
@@ -139,7 +139,7 @@ function PayBridgeReturnContent() {
           </div>
           <div className="flex justify-between border-t border-zinc-200 pt-2 font-bold text-zinc-900">
             <span>Total Paid</span>
-            <span>{formatPrice(order.total)}</span>
+            <span>{formatCurrency(order.total)}</span>
           </div>
         </div>
 

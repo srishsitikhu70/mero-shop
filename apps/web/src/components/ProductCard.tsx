@@ -1,7 +1,8 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { StarRating } from '@/components/StarRating';
-import { formatPrice, type Product } from '@/lib/catalog';
+import { type Product } from '@/lib/catalog';
+import { formatCurrency } from '@/lib/currency';
 
 export function ProductCard({ product }: { product: Product }) {
   const totalStock = product.variants.reduce((sum, v) => sum + v.stock, 0);
@@ -45,7 +46,7 @@ export function ProductCard({ product }: { product: Product }) {
 
         <div className="mt-4 flex items-center justify-between pt-2">
           <span className="text-base font-bold text-zinc-900">
-            {formatPrice(product.basePrice)}
+            {formatCurrency(product.basePrice)}
           </span>
           <span
             className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${

@@ -8,7 +8,7 @@ import { Banknote, CheckCircle2, CreditCard } from 'lucide-react';
 import { Loader } from '@/components/Loader';
 import { OrderListSkeleton } from '@/components/ui/skeleton';
 import { RoleGuard } from '@/components/RoleGuard';
-import { formatPrice } from '@/lib/catalog';
+import { formatCurrency } from '@/lib/currency';
 import { getOrderById } from '@/lib/orders';
 
 function OrderDetailContent() {
@@ -84,7 +84,7 @@ function OrderDetailContent() {
                   </div>
                   <p className="mt-1 text-xs text-zinc-600">
                     {order.paymentStatus === 'PAID'
-                      ? `Paid ${formatPrice(order.total)} online via PayBridge.`
+                      ? `Paid ${formatCurrency(order.total)} online via PayBridge.`
                       : `Online payment via PayBridge (${order.paymentStatus}).`}
                   </p>
                 </div>
@@ -96,8 +96,8 @@ function OrderDetailContent() {
                   </div>
                   <p className="mt-1 text-xs text-zinc-600">
                     {order.paymentStatus === 'PAID'
-                      ? `Paid ${formatPrice(order.total)} in cash on delivery.`
-                      : `Please have ${formatPrice(order.total)} ready when your package is delivered.`}
+                      ? `Paid ${formatCurrency(order.total)} in cash on delivery.`
+                      : `Please have ${formatCurrency(order.total)} ready when your package is delivered.`}
                   </p>
                 </div>
               )}
@@ -112,14 +112,14 @@ function OrderDetailContent() {
                       {item.quantity} × {item.productName} ({item.variantName})
                     </span>
                     <span className="font-medium text-zinc-900">
-                      {formatPrice(Number(item.unitPrice) * item.quantity)}
+                      {formatCurrency(Number(item.unitPrice) * item.quantity)}
                     </span>
                   </li>
                 ))}
               </ul>
               <div className="mt-4 flex justify-between border-t border-zinc-100 pt-4 text-base font-bold text-zinc-900">
                 <span>Total</span>
-                <span>{formatPrice(order.total)}</span>
+                <span>{formatCurrency(order.total)}</span>
               </div>
             </div>
 

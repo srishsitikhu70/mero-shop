@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Banknote, ShoppingBag, Trash2 } from 'lucide-react';
 import { QuantityStepper } from '@/components/QuantityStepper';
 import { Button } from '@/components/ui/button';
-import { formatPrice } from '@/lib/catalog';
+import { formatCurrency } from '@/lib/currency';
 import { useCartStore } from '@/store/cart';
 
 export default function CartPage() {
@@ -70,7 +70,7 @@ export default function CartPage() {
                       {item.variantName} · SKU: {item.sku}
                     </p>
                     <p className="mt-1 text-sm font-semibold text-zinc-900">
-                      {formatPrice(item.price)}
+                      {formatCurrency(item.price)}
                     </p>
                   </div>
 
@@ -103,11 +103,11 @@ export default function CartPage() {
               <div className="mt-4 space-y-2 border-b border-zinc-100 pb-4 text-sm">
                 <div className="flex justify-between text-zinc-600">
                   <span>Subtotal</span>
-                  <span>{formatPrice(subtotal)}</span>
+                  <span>{formatCurrency(subtotal)}</span>
                 </div>
                 <div className="flex justify-between text-zinc-600">
                   <span>Shipping</span>
-                  <span>{shippingFee === 0 ? 'Free' : formatPrice(shippingFee)}</span>
+                  <span>{shippingFee === 0 ? 'Free' : formatCurrency(shippingFee)}</span>
                 </div>
                 <div className="flex justify-between text-zinc-600">
                   <span>Payment Options</span>
@@ -116,11 +116,11 @@ export default function CartPage() {
               </div>
               <div className="mt-4 flex justify-between text-base font-bold text-zinc-900">
                 <span>Estimated Total</span>
-                <span>{formatPrice(estimatedTotal)}</span>
+                <span>{formatCurrency(estimatedTotal)}</span>
               </div>
               {subtotal > 0 && subtotal < 100 && (
                 <p className="mt-2 text-xs text-zinc-500">
-                  Add {formatPrice(100 - subtotal)} more for free shipping.
+                  Add {formatCurrency(100 - subtotal)} more for free shipping.
                 </p>
               )}
               <Link
