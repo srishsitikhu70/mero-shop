@@ -55,7 +55,7 @@ export const DialogContent = React.forwardRef<
         type="button"
         onClick={onClose}
         aria-label="Close dialog"
-        className="absolute right-4 top-4 rounded-md p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+        className="absolute right-4 top-4 z-10 rounded-md p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
       >
         <X className="h-4 w-4" />
       </button>
