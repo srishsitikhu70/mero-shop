@@ -105,6 +105,7 @@ function CatalogContent() {
     };
   }, [pageMenuOpen]);
   const [draftCategories, setDraftCategories] = useState<string[]>(selectedCategories);
+  const [showAllFilterCategories, setShowAllFilterCategories] = useState(false);
   const [draftMinPrice, setDraftMinPrice] = useState(minPrice);
   const [draftMaxPrice, setDraftMaxPrice] = useState(maxPrice);
   const [draftMinRating, setDraftMinRating] = useState(minRating);
@@ -549,7 +550,7 @@ function CatalogContent() {
                       All Categories
                     </span>
                   </label>
-                  {categories.map((cat) => (
+                  {(showAllFilterCategories ? categories : categories.slice(0, 5)).map((cat) => (
                     <label
                       key={cat.id}
                       className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-800"
@@ -583,6 +584,17 @@ function CatalogContent() {
                       )}
                     </label>
                   ))}
+                  {categories.length > 5 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllFilterCategories((prev) => !prev)}
+                      className="w-full rounded-lg border border-dashed border-zinc-300 px-3 py-2 text-xs font-medium text-zinc-600 transition-colors hover:bg-zinc-50 hover:text-zinc-900 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                    >
+                      {showAllFilterCategories
+                        ? 'Show less'
+                        : `Show more (${categories.length - 5} more)`}
+                    </button>
+                  )}
                 </div>
               </div>
 

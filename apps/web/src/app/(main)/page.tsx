@@ -43,6 +43,7 @@ export default function HomePage() {
   const { storeName, storeDescription } = useStoreSettings();
   const [slideIndex, setSlideIndex] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState<number>(0);
+  const [showAllCategories, setShowAllCategories] = useState(false);
   const [dragOffsetPx, setDragOffsetPx] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const dragStartXRef = useRef<number | null>(null);
@@ -404,46 +405,62 @@ export default function HomePage() {
         {loading ? (
           <CategoryGridSkeleton count={3} />
         ) : (
-          <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-3">
-            {categories.map((cat) => (
-              <Link
-                key={cat.id}
-                href={`/products?category=${cat.slug}`}
-                className="group relative flex flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white transition hover:border-zinc-300 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900"
-              >
-                <div className="relative aspect-[16/9] w-full overflow-hidden bg-zinc-100 dark:bg-zinc-800">
-                  {cat.imageUrl ? (
-                    <Image
-                      src={cat.imageUrl}
-                      alt={cat.name}
-                      fill
-                      sizes="(max-width: 640px) 100vw, 33vw"
-                      className="object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center text-zinc-400">
-                      <FolderTree className="h-8 w-8" />
-                    </div>
-                  )}
-                </div>
-                <div className="flex flex-1 flex-col justify-between p-5">
-                  <div>
-                    <h3 className="text-lg font-semibold text-zinc-900 group-hover:underline dark:text-zinc-100">
-                      {cat.name}
-                    </h3>
-                    {cat.description && (
-                      <p className="mt-1 line-clamp-2 text-sm text-zinc-600 dark:text-zinc-400">
-                        {cat.description}
-                      </p>
+          <>
+            <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-3">
+              {(showAllCategories ? categories : categories.slice(0, 5)).map((cat) => (
+                <Link
+                  key={cat.id}
+                  href={`/products?category=${cat.slug}`}
+                  className="group relative flex flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white transition hover:border-zinc-300 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900"
+                >
+                  <div className="relative aspect-[16/9] w-full overflow-hidden bg-zinc-100 dark:bg-zinc-800">
+                    {cat.imageUrl ? (
+                      <Image
+                        src={cat.imageUrl}
+                        alt={cat.name}
+                        fill
+                        sizes="(max-width: 640px) 100vw, 33vw"
+                        className="object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-zinc-400">
+                        <FolderTree className="h-8 w-8" />
+                      </div>
                     )}
                   </div>
-                  <p className="mt-4 text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-                    {cat._count?.products ?? 0} products
-                  </p>
-                </div>
-              </Link>
-            ))}
-          </div>
+                  <div className="flex flex-1 flex-col justify-between p-5">
+                    <div>
+                      <h3 className="text-lg font-semibold text-zinc-900 group-hover:underline dark:text-zinc-100">
+                        {cat.name}
+                      </h3>
+                      {cat.description && (
+                        <p className="mt-1 line-clamp-2 text-sm text-zinc-600 dark:text-zinc-400">
+                          {cat.description}
+                        </p>
+                      )}
+                    </div>
+                    <p className="mt-4 text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+                      {cat._count?.products ?? 0} products
+                    </p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+
+            {categories.length > 5 && (
+              <div className="mt-6 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setShowAllCategories((prev) => !prev)}
+                  className="rounded-xl border border-zinc-300 bg-white px-5 py-2 text-sm font-medium text-zinc-800 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                >
+                  {showAllCategories
+                    ? 'Show less'
+                    : `Show more (${categories.length - 5} more)`}
+                </button>
+              </div>
+            )}
+          </>
         )}
       </section>
 
