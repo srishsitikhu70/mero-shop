@@ -10,6 +10,7 @@ describe('CatalogService', () => {
     findProductsByIds: ReturnType<typeof vi.fn>;
     findProducts: ReturnType<typeof vi.fn>;
     countProducts: ReturnType<typeof vi.fn>;
+    findMaxActivePrice: ReturnType<typeof vi.fn>;
     findActiveProductBySlug: ReturnType<typeof vi.fn>;
     getReviewStatsByProductIds: ReturnType<typeof vi.fn>;
   };
@@ -21,6 +22,7 @@ describe('CatalogService', () => {
       findProductsByIds: vi.fn().mockResolvedValue([]),
       findProducts: vi.fn().mockResolvedValue([]),
       countProducts: vi.fn().mockResolvedValue(0),
+      findMaxActivePrice: vi.fn().mockResolvedValue(0),
       findActiveProductBySlug: vi.fn(),
       getReviewStatsByProductIds: vi.fn().mockResolvedValue([]),
     };

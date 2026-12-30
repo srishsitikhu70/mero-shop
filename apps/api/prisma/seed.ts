@@ -17,6 +17,7 @@ interface SeedProductInput {
   slug: string;
   description: string;
   basePrice: string;
+  discountPercent?: number;
   images: string[];
   categorySlug: string;
   isFeatured?: boolean;
@@ -60,6 +61,7 @@ const PRODUCTS: SeedProductInput[] = [
     description:
       'Active noise-canceling over-ear headphones with 40-hour battery life and USB-C fast charging.',
     basePrice: '8999.00',
+    discountPercent: 15,
     images: [
       'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&q=80',
       'https://images.unsplash.com/photo-1583394838336-acd977736f90?w=800&q=80',
@@ -124,6 +126,7 @@ const PRODUCTS: SeedProductInput[] = [
     description:
       'Dual-port GaN travel charger capable of powering laptops, tablets, and phones simultaneously.',
     basePrice: '2499.00',
+    discountPercent: 20,
     images: ['https://images.unsplash.com/photo-1583863788434-e58a36330cf0?w=800&q=80'],
     categorySlug: 'electronics',
     isFlashSale: true,
@@ -186,6 +189,7 @@ const PRODUCTS: SeedProductInput[] = [
     description:
       'Breathable long-staple Supima cotton crew neck t-shirt pre-shrunk for a clean drape.',
     basePrice: '1299.00',
+    discountPercent: 10,
     images: [
       'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=800&q=80',
       'https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?w=800&q=80',
@@ -291,6 +295,7 @@ const PRODUCTS: SeedProductInput[] = [
     description:
       'Stepless dimming aluminum task lamp with warm-to-daylight color temperature control.',
     basePrice: '3299.00',
+    discountPercent: 25,
     images: [
       'https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=800&q=80',
       'https://images.unsplash.com/photo-1513506003901-1e6a229e2d15?w=800&q=80',
@@ -410,6 +415,7 @@ const PRODUCTS: SeedProductInput[] = [
     description:
       'Double-wall vacuum insulated 500ml tumbler that keeps drinks hot for 12h or cold for 24h.',
     basePrice: '1699.00',
+    discountPercent: 15,
     images: [
       'https://images.unsplash.com/photo-1602143407151-7111542de6e8?w=800&q=80',
       'https://images.unsplash.com/photo-1523362628745-0c100150b504?w=800&q=80',
@@ -573,6 +579,7 @@ async function main() {
       slug: prod.slug,
       description: prod.description,
       basePrice: prod.basePrice,
+      discountPercent: prod.discountPercent ?? 0,
       images: prod.images,
       categoryId,
       isActive: true,
@@ -632,8 +639,65 @@ async function main() {
     });
   }
 
+  const defaultVouchers = [
+    {
+      code: 'WELCOME10',
+      title: 'Welcome 10% Off',
+      description: 'Automatically given to new shoppers on their first order.',
+      type: 'PERCENT' as const,
+      value: '10.00',
+      minOrder: '0.00',
+      maxDiscount: '500.00',
+      isNewUser: true,
+      isActive: true,
+      validDays: 7,
+    },
+    {
+      code: 'SAVE200',
+      title: 'Rs. 200 Off',
+      description: 'Save Rs. 200 on orders of Rs. 1,500 or more.',
+      type: 'FIXED' as const,
+      value: '200.00',
+      minOrder: '1500.00',
+      maxDiscount: null,
+      isNewUser: false,
+      isActive: true,
+      validDays: 14,
+    },
+    {
+      code: 'FESTIVE15',
+      title: 'Festive 15% Off',
+      description: 'Save 15% on orders of Rs. 3,000 or more (up to Rs. 1,000 off).',
+      type: 'PERCENT' as const,
+      value: '15.00',
+      minOrder: '3000.00',
+      maxDiscount: '1000.00',
+      isNewUser: false,
+      isActive: true,
+      validDays: 30,
+    },
+  ];
+
+  for (const v of defaultVouchers) {
+    await prisma.voucher.upsert({
+      where: { code: v.code },
+      update: {
+        title: v.title,
+        description: v.description,
+        type: v.type,
+        value: v.value,
+        minOrder: v.minOrder,
+        maxDiscount: v.maxDiscount,
+        isNewUser: v.isNewUser,
+        isActive: v.isActive,
+        validDays: v.validDays,
+      },
+      create: v,
+    });
+  }
+
   console.log(
-    `Seeded users (${admin.email}, ${staff.email}, ${customer.email}, ${alice.email}), ${CATEGORIES.length} categories, ${PRODUCTS.length} products, and ${variantCount} variants.`,
+    `Seeded users (${admin.email}, ${staff.email}, ${customer.email}, ${alice.email}), ${CATEGORIES.length} categories, ${PRODUCTS.length} products, ${variantCount} variants, and ${defaultVouchers.length} vouchers.`,
   );
 }
 

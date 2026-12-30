@@ -63,7 +63,9 @@ export const ModelName = {
   OrderItem: 'OrderItem',
   RolePermission: 'RolePermission',
   Review: 'Review',
-  StoreSetting: 'StoreSetting'
+  StoreSetting: 'StoreSetting',
+  Voucher: 'Voucher',
+  UserVoucher: 'UserVoucher'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -147,6 +149,7 @@ export const ProductScalarFieldEnum = {
   slug: 'slug',
   description: 'description',
   basePrice: 'basePrice',
+  discountPercent: 'discountPercent',
   images: 'images',
   isActive: 'isActive',
   isFeatured: 'isFeatured',
@@ -208,6 +211,8 @@ export const OrderScalarFieldEnum = {
   paymentSessionId: 'paymentSessionId',
   orderStatus: 'orderStatus',
   subtotal: 'subtotal',
+  discountAmount: 'discountAmount',
+  voucherCode: 'voucherCode',
   shippingFee: 'shippingFee',
   total: 'total',
   shippingAddress: 'shippingAddress',
@@ -266,6 +271,39 @@ export const StoreSettingScalarFieldEnum = {
 } as const
 
 export type StoreSettingScalarFieldEnum = (typeof StoreSettingScalarFieldEnum)[keyof typeof StoreSettingScalarFieldEnum]
+
+
+export const VoucherScalarFieldEnum = {
+  id: 'id',
+  code: 'code',
+  title: 'title',
+  description: 'description',
+  type: 'type',
+  value: 'value',
+  minOrder: 'minOrder',
+  maxDiscount: 'maxDiscount',
+  isNewUser: 'isNewUser',
+  isActive: 'isActive',
+  validDays: 'validDays',
+  expiresAt: 'expiresAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type VoucherScalarFieldEnum = (typeof VoucherScalarFieldEnum)[keyof typeof VoucherScalarFieldEnum]
+
+
+export const UserVoucherScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  voucherId: 'voucherId',
+  usedAt: 'usedAt',
+  expiresAt: 'expiresAt',
+  orderId: 'orderId',
+  createdAt: 'createdAt'
+} as const
+
+export type UserVoucherScalarFieldEnum = (typeof UserVoucherScalarFieldEnum)[keyof typeof UserVoucherScalarFieldEnum]
 
 
 export const SortOrder = {

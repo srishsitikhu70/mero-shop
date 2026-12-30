@@ -10,6 +10,7 @@ import {
   Settings,
   Shield,
   ShoppingCart,
+  Ticket,
   UserCheck,
   Users,
   X,
@@ -55,6 +56,7 @@ const NAV_GROUPS: NavGroup[] = [
         icon: FolderTree,
         permission: 'categories:write',
       },
+      { href: '/admin/vouchers', label: 'Vouchers', icon: Ticket, permission: 'roles:write' },
     ],
   },
   {

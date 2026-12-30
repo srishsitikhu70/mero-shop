@@ -50,6 +50,7 @@ export async function checkoutOrder(payload: {
   shippingAddress?: ShippingAddressJson;
   deliveryNotes?: string;
   paymentMethod: PaymentMethodOption;
+  voucherCode?: string;
 }): Promise<Order> {
   const { data } = await api.post<Order>('/orders/checkout', payload);
   return data;
@@ -80,6 +81,13 @@ export async function verifyPayBridgeOrder(payload: {
   sessionId?: string;
 }): Promise<PayBridgeVerifyResponse> {
   const { data } = await api.post<PayBridgeVerifyResponse>('/orders/paybridge/verify', payload);
+  return data;
+}
+
+export async function trackGuestOrder(orderNumber: string, phone: string): Promise<Order> {
+  const { data } = await api.get<Order>('/orders/track', {
+    params: { orderNumber: orderNumber.trim(), phone: phone.trim() },
+  });
   return data;
 }
 

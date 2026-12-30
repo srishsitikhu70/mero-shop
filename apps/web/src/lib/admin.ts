@@ -71,6 +71,7 @@ export async function createAdminProduct(payload: {
   slug?: string;
   description: string;
   basePrice: number;
+  discountPercent?: number;
   categoryId: number;
   images: string[];
   isFeatured?: boolean;
@@ -103,6 +104,7 @@ export async function updateAdminProduct(
     name?: string;
     description?: string;
     basePrice?: number;
+    discountPercent?: number;
     categoryId?: number;
     isActive?: boolean;
     isFeatured?: boolean;

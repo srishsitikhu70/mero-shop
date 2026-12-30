@@ -137,9 +137,8 @@ export function CustomerFooter() {
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col items-start justify-between gap-2 border-t border-zinc-800 pt-6 text-xs text-zinc-500 sm:flex-row sm:items-center">
+        <div className="mt-10 border-t border-zinc-800 pt-6 text-center text-xs text-zinc-500">
           <p>&copy; {year} {storeName}. All rights reserved.</p>
-          <p>Nepal &middot; Prices in Rs.</p>
         </div>
       </div>
 

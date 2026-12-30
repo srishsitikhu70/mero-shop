@@ -51,7 +51,15 @@ export class CatalogService {
     }
 
     if (query.category && query.category.trim().length > 0) {
-      where.category = { slug: query.category.trim() };
+      const slugs = query.category
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (slugs.length === 1) {
+        where.category = { slug: slugs[0] };
+      } else if (slugs.length > 1) {
+        where.category = { slug: { in: slugs } };
+      }
     }
 
     const minPrice =
@@ -162,9 +170,10 @@ export class CatalogService {
       orderBy = { basePrice: 'desc' };
     }
 
-    const [items, total] = await Promise.all([
+    const [items, total, maxProductPrice] = await Promise.all([
       this.catalogRepository.findProducts(where, orderBy, skip, limit),
       this.catalogRepository.countProducts(where),
+      this.catalogRepository.findMaxActivePrice(),
     ]);
 
     return {
@@ -173,6 +182,7 @@ export class CatalogService {
       page,
       limit,
       totalPages: Math.max(1, Math.ceil(total / limit)),
+      maxProductPrice,
     };
   }
 

@@ -17,7 +17,13 @@ const OPTIONS: Array<{
 
 const emptySubscribe = () => () => {};
 
-export function ThemeSwitcher({ scope }: { scope?: ThemeScope }) {
+export function ThemeSwitcher({
+  scope,
+  variant = 'default',
+}: {
+  scope?: ThemeScope;
+  variant?: 'default' | 'dark';
+}) {
   const { theme, storefrontTheme, adminTheme, setTheme, setScopeTheme } = useTheme();
   const mounted = useSyncExternalStore(
     emptySubscribe,
@@ -40,11 +46,18 @@ export function ThemeSwitcher({ scope }: { scope?: ThemeScope }) {
     }
   };
 
+  const isDarkSurface = variant === 'dark';
+
   return (
     <div
       role="group"
       aria-label={`${scope ?? 'Active'} theme`}
-      className="inline-flex items-center rounded-lg border border-zinc-200 bg-zinc-100 p-0.5 dark:border-zinc-700 dark:bg-zinc-800"
+      className={cn(
+        'inline-flex items-center rounded-lg border p-0.5',
+        isDarkSurface
+          ? 'w-full justify-between border-zinc-800 bg-zinc-900'
+          : 'border-zinc-200 bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800',
+      )}
     >
       {OPTIONS.map((opt) => {
         const Icon = opt.icon;
@@ -58,14 +71,21 @@ export function ThemeSwitcher({ scope }: { scope?: ThemeScope }) {
             aria-label={`${opt.label} theme`}
             aria-pressed={selected}
             className={cn(
-              'inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition-colors',
-              selected
-                ? 'bg-white text-zinc-900 shadow-xs dark:bg-zinc-950 dark:text-zinc-50'
-                : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100',
+              'inline-flex h-7 items-center justify-center gap-1 rounded-md px-2 text-xs font-medium transition-colors',
+              isDarkSurface
+                ? cn(
+                    'flex-1',
+                    selected
+                      ? 'bg-zinc-700 text-white'
+                      : 'text-zinc-400 hover:text-zinc-100',
+                  )
+                : selected
+                  ? 'bg-white text-zinc-900 shadow-xs dark:bg-zinc-950 dark:text-zinc-50'
+                  : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100',
             )}
           >
             <Icon className="h-3.5 w-3.5" />
-            <span className="hidden md:inline">{opt.label}</span>
+            <span className={isDarkSurface ? 'inline' : 'hidden md:inline'}>{opt.label}</span>
           </button>
         );
       })}

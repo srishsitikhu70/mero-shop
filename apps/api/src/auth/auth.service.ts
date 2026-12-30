@@ -10,6 +10,7 @@ import type { User } from '../generated/prisma/client.js';
 import { Role } from '../generated/prisma/enums.js';
 import { DEFAULT_ROLE_PERMISSIONS, type Permission } from '../rbac/rbac.constants.js';
 import { RbacService } from '../rbac/rbac.service.js';
+import { VouchersService } from '../vouchers/vouchers.service.js';
 import { ACCESS_TOKEN_TTL_SECONDS } from './auth.constants.js';
 import { AuthRepository } from './auth.repository.js';
 import type {
@@ -37,6 +38,7 @@ export class AuthService {
   constructor(
     private readonly authRepository: AuthRepository,
     @Optional() private readonly rbacService?: RbacService,
+    @Optional() private readonly vouchersService?: VouchersService,
   ) {}
 
   async registerCustomer(dto: RegisterDto): Promise<AuthTokensResponse> {
@@ -55,6 +57,8 @@ export class AuthService {
       role: Role.CUSTOMER,
       isActive: true,
     });
+
+    await this.vouchersService?.assignNewUserVouchers(user.id);
 
     return this.issueAccessToken(user);
   }

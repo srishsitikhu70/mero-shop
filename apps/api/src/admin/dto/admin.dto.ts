@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import {
   MAX_LENGTHS,
   optionalText,
+  parseDiscountPercent,
   parsePrice,
   parseStock,
   requireText,
@@ -23,6 +24,7 @@ export interface CreateAdminProductDto {
   slug?: string;
   description: string;
   basePrice: number | string;
+  discountPercent?: number | string;
   categoryId: number;
   images?: string[];
   isFeatured?: boolean;
@@ -34,6 +36,7 @@ export interface UpdateAdminProductDto {
   name?: string;
   description?: string;
   basePrice?: number | string;
+  discountPercent?: number | string;
   categoryId?: number;
   isActive?: boolean;
   isFeatured?: boolean;
@@ -98,6 +101,7 @@ export function validateCreateProductDto(dto: CreateAdminProductDto) {
     name,
     description,
     basePrice,
+    discountPercent: parseDiscountPercent(dto?.discountPercent),
     categoryId,
     images,
     isFeatured: Boolean(dto.isFeatured),
@@ -115,6 +119,8 @@ export function validateUpdateProductDto(dto: UpdateAdminProductDto) {
       ? requireText(dto.description, 'Product description', MAX_LENGTHS.productDescription)
       : undefined;
   const basePrice = dto?.basePrice !== undefined ? parsePrice(dto.basePrice, 'Base price') : undefined;
+  const discountPercent =
+    dto?.discountPercent !== undefined ? parseDiscountPercent(dto.discountPercent) : undefined;
 
   let categoryId: number | undefined;
   if (dto?.categoryId !== undefined) {
@@ -148,6 +154,7 @@ export function validateUpdateProductDto(dto: UpdateAdminProductDto) {
     name,
     description,
     basePrice,
+    discountPercent,
     categoryId,
     isActive: dto?.isActive,
     isFeatured: dto?.isFeatured,

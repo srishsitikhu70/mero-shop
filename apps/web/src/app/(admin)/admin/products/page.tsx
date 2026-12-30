@@ -67,6 +67,7 @@ export default function AdminProductsPage() {
       slug: '',
       description: '',
       price: '499.00',
+      discountPercent: '0',
       categoryId: '1',
       image: '',
       isFeatured: false,
@@ -152,6 +153,7 @@ export default function AdminProductsPage() {
         slug: values.slug.trim() ? values.slug.trim().toLowerCase() : undefined,
         description: values.description,
         basePrice: Number(values.price),
+        discountPercent: Number(values.discountPercent || 0),
         categoryId: Number(values.categoryId),
         images: values.image.trim() ? [values.image.trim()] : [],
         isFeatured: values.isFeatured,
@@ -172,6 +174,7 @@ export default function AdminProductsPage() {
         slug: '',
         description: '',
         price: '499.00',
+        discountPercent: '0',
         categoryId: categories[0] ? String(categories[0].id) : '',
         image: '',
         isFeatured: false,
@@ -191,6 +194,7 @@ export default function AdminProductsPage() {
       name: product.name,
       description: product.description,
       price: String(product.basePrice),
+      discountPercent: String(product.discountPercent ?? 0),
       categoryId: String(product.categoryId),
       image: product.images[0] ?? '',
       isActive: product.isActive,
@@ -211,6 +215,7 @@ export default function AdminProductsPage() {
         name: values.name,
         description: values.description,
         basePrice: Number(values.price),
+        discountPercent: Number(values.discountPercent || 0),
         categoryId: Number(values.categoryId),
         images: nextImages,
         isActive: values.isActive,
@@ -468,7 +473,7 @@ export default function AdminProductsPage() {
               )}
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="space-y-1.5">
                 <Label htmlFor="prod-category">Category</Label>
                 <Select
@@ -501,6 +506,23 @@ export default function AdminProductsPage() {
                 {productForm.formState.errors.price && (
                   <p className="text-xs text-red-600">
                     {productForm.formState.errors.price.message}
+                  </p>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="prod-discount">Discount (%)</Label>
+                <Input
+                  id="prod-discount"
+                  type="number"
+                  min={0}
+                  max={90}
+                  step={1}
+                  placeholder="0"
+                  {...productForm.register('discountPercent')}
+                />
+                {productForm.formState.errors.discountPercent && (
+                  <p className="text-xs text-red-600">
+                    {productForm.formState.errors.discountPercent.message}
                   </p>
                 )}
               </div>
@@ -735,7 +757,7 @@ export default function AdminProductsPage() {
               )}
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div className="space-y-1.5">
                 <Label htmlFor="edit-prod-category">Category</Label>
                 <Select
@@ -767,6 +789,23 @@ export default function AdminProductsPage() {
                 {editForm.formState.errors.price && (
                   <p className="text-xs text-red-600">
                     {editForm.formState.errors.price.message}
+                  </p>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-prod-discount">Discount (%)</Label>
+                <Input
+                  id="edit-prod-discount"
+                  type="number"
+                  min={0}
+                  max={90}
+                  step={1}
+                  placeholder="0"
+                  {...editForm.register('discountPercent')}
+                />
+                {editForm.formState.errors.discountPercent && (
+                  <p className="text-xs text-red-600">
+                    {editForm.formState.errors.discountPercent.message}
                   </p>
                 )}
               </div>

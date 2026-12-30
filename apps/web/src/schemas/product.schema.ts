@@ -40,6 +40,15 @@ export const productVariantSchema = z.object({
 
 export type ProductVariantFormValues = z.infer<typeof productVariantSchema>;
 
+const discountPercentString = z
+  .string()
+  .trim()
+  .refine((val) => {
+    if (val === '') return true;
+    const n = Number(val);
+    return Number.isInteger(n) && n >= 0 && n <= 90;
+  }, 'Discount must be a whole number between 0 and 90');
+
 export const createProductSchema = z.object({
   name: z
     .string()
@@ -60,6 +69,7 @@ export const createProductSchema = z.object({
     .min(1, 'Product description is required')
     .max(2000, 'Product description must be 2000 characters or fewer'),
   price: nonNegativeNumberString('Base price'),
+  discountPercent: discountPercentString,
   categoryId: z
     .string()
     .trim()
@@ -85,6 +95,7 @@ export const editProductSchema = z.object({
     .min(1, 'Product description is required')
     .max(2000, 'Product description must be 2000 characters or fewer'),
   price: nonNegativeNumberString('Base price'),
+  discountPercent: discountPercentString,
   categoryId: z
     .string()
     .trim()

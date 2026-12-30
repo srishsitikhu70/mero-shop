@@ -6,7 +6,7 @@ import { Suspense, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { Banknote, CheckCircle2, CreditCard, MapPin } from 'lucide-react';
+import { Banknote, CheckCircle2, CreditCard, MapPin, Ticket } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import { Loader } from '@/components/Loader';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { listAddresses } from '@/lib/auth';
 import { formatCurrency } from '@/lib/currency';
+import { calculateVoucherDiscount, fetchMyVouchers } from '@/lib/vouchers';
 import {
   checkoutOrder,
   guestCheckoutOrder,
@@ -44,6 +45,8 @@ function CheckoutContent() {
 
   const [selectedAddressOverride, setSelectedAddressOverride] = useState<number | 'new' | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodOption>('COD');
+  const [selectedVoucherCode, setSelectedVoucherCode] = useState<string>('');
+  const [nowMs] = useState<number>(() => Date.now());
   const [guestOrder, setGuestOrder] = useState<Order | null>(null);
   const [error, setError] = useState<string | null>(null);
   const wasCancelled = searchParams.get('cancelled') === '1';
@@ -72,6 +75,12 @@ function CheckoutContent() {
     enabled: Boolean(user),
   });
 
+  const myVouchersQuery = useQuery({
+    queryKey: ['vouchers', 'my'],
+    queryFn: fetchMyVouchers,
+    enabled: Boolean(user),
+  });
+
   const addresses = addressesQuery.data ?? [];
   const defaultAddress = addresses.find((a) => a.isDefault) ?? addresses[0];
   const selectedAddressId: number | 'new' = user
@@ -79,9 +88,28 @@ function CheckoutContent() {
     : 'new';
   const setSelectedAddressId = setSelectedAddressOverride;
 
+  const usableVouchers = (myVouchersQuery.data ?? []).filter((claim) => {
+    if (claim.usedAt || !claim.voucher.isActive) return false;
+    if (claim.expiresAt && new Date(claim.expiresAt).getTime() <= nowMs) {
+      return false;
+    }
+    if (claim.voucher.expiresAt && new Date(claim.voucher.expiresAt).getTime() <= nowMs) {
+      return false;
+    }
+    return true;
+  });
+
   const subtotal = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
-  const shippingFee = subtotal >= 100 || subtotal === 0 ? 0 : 5;
-  const total = subtotal + shippingFee;
+  const selectedVoucherClaim = usableVouchers.find((c) => c.voucher.code === selectedVoucherCode);
+  const voucherEligible =
+    selectedVoucherClaim && subtotal >= Number(selectedVoucherClaim.voucher.minOrder);
+  const voucherDiscount =
+    selectedVoucherClaim && voucherEligible
+      ? calculateVoucherDiscount(selectedVoucherClaim.voucher, subtotal)
+      : 0;
+  const discountedSubtotal = Math.max(0, subtotal - voucherDiscount);
+  const shippingFee = discountedSubtotal >= 100 || subtotal === 0 ? 0 : 5;
+  const total = discountedSubtotal + shippingFee;
 
   async function onSubmit(values: CheckoutFormValues) {
     if (items.length === 0) return;
@@ -134,6 +162,7 @@ function CheckoutContent() {
         shippingAddress: selectedAddressId === 'new' ? shippingAddressPayload : undefined,
         deliveryNotes: values.deliveryNotes.trim() || undefined,
         paymentMethod,
+        voucherCode: selectedVoucherClaim && voucherEligible ? selectedVoucherClaim.voucher.code : undefined,
       });
       if (paymentMethod === 'PAYBRIDGE' && order.checkoutUrl) {
         window.location.assign(order.checkoutUrl);
@@ -459,11 +488,68 @@ function CheckoutContent() {
                 ))}
               </ul>
 
+              {user && (
+                <div className="mt-4 border-t border-zinc-100 pt-4">
+                  <div className="flex items-center justify-between text-xs font-medium text-zinc-700">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Ticket className="h-3.5 w-3.5" />
+                      Voucher
+                    </span>
+                    <Link href="/vouchers" className="text-zinc-500 hover:text-zinc-900 hover:underline">
+                      Collect more
+                    </Link>
+                  </div>
+                  {usableVouchers.length > 0 ? (
+                    <div className="mt-2 space-y-1.5">
+                      {usableVouchers.map((claim) => {
+                        const minOrder = Number(claim.voucher.minOrder);
+                        const eligible = subtotal >= minOrder;
+                        const active = selectedVoucherCode === claim.voucher.code;
+                        return (
+                          <button
+                            key={claim.id}
+                            type="button"
+                            disabled={!eligible}
+                            onClick={() =>
+                              setSelectedVoucherCode(active ? '' : claim.voucher.code)
+                            }
+                            className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition ${
+                              active
+                                ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900'
+                                : eligible
+                                  ? 'border-zinc-200 bg-zinc-50 text-zinc-800 hover:border-zinc-400'
+                                  : 'cursor-not-allowed border-zinc-100 bg-zinc-50 text-zinc-400 opacity-60'
+                            }`}
+                          >
+                            <span className="font-mono font-semibold">{claim.voucher.code}</span>
+                            <span>
+                              {eligible
+                                ? claim.voucher.type === 'PERCENT'
+                                  ? `-${Number(claim.voucher.value)}%`
+                                  : `-${formatCurrency(claim.voucher.value)}`
+                                : `Min ${formatCurrency(minOrder)}`}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="mt-1.5 text-xs text-zinc-500">No vouchers collected yet.</p>
+                  )}
+                </div>
+              )}
+
               <div className="mt-4 space-y-2 border-t border-zinc-100 pt-4 text-sm">
                 <div className="flex justify-between text-zinc-600">
                   <span>Subtotal</span>
                   <span>{formatCurrency(subtotal)}</span>
                 </div>
+                {voucherDiscount > 0 && selectedVoucherClaim && (
+                  <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
+                    <span>Voucher ({selectedVoucherClaim.voucher.code})</span>
+                    <span>-{formatCurrency(voucherDiscount)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-zinc-600">
                   <span>Shipping</span>
                   <span>{shippingFee === 0 ? 'Free' : formatCurrency(shippingFee)}</span>

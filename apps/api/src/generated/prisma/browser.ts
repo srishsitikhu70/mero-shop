@@ -82,3 +82,13 @@ export type Review = Prisma.ReviewModel
  * 
  */
 export type StoreSetting = Prisma.StoreSettingModel
+/**
+ * Model Voucher
+ * 
+ */
+export type Voucher = Prisma.VoucherModel
+/**
+ * Model UserVoucher
+ * 
+ */
+export type UserVoucher = Prisma.UserVoucherModel

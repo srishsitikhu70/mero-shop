@@ -69,6 +69,14 @@ export class CatalogRepository {
     return this.prisma.product.count({ where });
   }
 
+  async findMaxActivePrice(): Promise<number> {
+    const agg = await this.prisma.product.aggregate({
+      where: { isActive: true },
+      _max: { basePrice: true },
+    });
+    return Number(agg._max.basePrice ?? 0);
+  }
+
   findActiveProductBySlug(slug: string) {
     return this.prisma.product.findFirst({
       where: { slug, isActive: true },

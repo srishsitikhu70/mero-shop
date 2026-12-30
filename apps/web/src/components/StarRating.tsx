@@ -34,7 +34,7 @@ export function StarRating({
     <div className={cn('inline-flex items-center gap-1.5', className)}>
       <div className="inline-flex items-center gap-0.5" role={interactive ? 'radiogroup' : undefined}>
         {[1, 2, 3, 4, 5].map((star) => {
-          const filled = star <= Math.round(value);
+          const filled = star <= value;
           if (interactive && onChange) {
             return (
               <button
@@ -58,16 +58,25 @@ export function StarRating({
             );
           }
 
+          const fillPercent = Math.max(0, Math.min(100, (value - (star - 1)) * 100));
+
           return (
-            <Star
-              key={star}
-              className={cn(
-                iconSize,
-                filled
-                  ? 'fill-amber-400 text-amber-400'
-                  : 'text-zinc-300 dark:text-zinc-600',
+            <span key={star} className={cn('relative inline-block shrink-0', iconSize)}>
+              <Star
+                className={cn(
+                  iconSize,
+                  'text-zinc-300 dark:text-zinc-600',
+                )}
+              />
+              {fillPercent > 0 && (
+                <span
+                  className="pointer-events-none absolute inset-y-0 left-0 overflow-hidden"
+                  style={{ width: `${fillPercent}%` }}
+                >
+                  <Star className={cn(iconSize, 'fill-amber-400 text-amber-400')} />
+                </span>
               )}
-            />
+            </span>
           );
         })}
       </div>

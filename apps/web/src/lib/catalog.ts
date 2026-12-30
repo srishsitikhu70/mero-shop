@@ -44,6 +44,7 @@ export interface Product {
   slug: string;
   description: string;
   basePrice: string | number;
+  discountPercent?: number;
   images: string[];
   isActive: boolean;
   isFeatured?: boolean;
@@ -64,9 +65,17 @@ export interface PaginatedProducts {
   page: number;
   limit: number;
   totalPages: number;
+  maxProductPrice?: number;
 }
 
 export type ProductSort = 'newest' | 'price_asc' | 'price_desc';
+
+export function getDiscountedPrice(price: string | number, discountPercent = 0): number {
+  const num = Number(price);
+  if (!Number.isFinite(num)) return 0;
+  const pct = Math.max(0, Math.min(90, Number(discountPercent) || 0));
+  return Number((num * (1 - pct / 100)).toFixed(2));
+}
 
 export async function fetchCategories(): Promise<Category[]> {
   const { data } = await api.get<Category[]>('/categories');

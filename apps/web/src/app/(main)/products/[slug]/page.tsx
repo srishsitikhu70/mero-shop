@@ -26,6 +26,7 @@ import {
   createProductReview,
   fetchProductBySlug,
   fetchProductReviews,
+  getDiscountedPrice,
   type ProductVariant,
 } from '@/lib/catalog';
 import { formatCurrency } from '@/lib/currency';
@@ -126,6 +127,7 @@ function ProductDetailContent() {
     setAddedNotice(null);
     const addedQuantity = quantity;
     const addedVariantName = selectedVariant.name;
+    const unitPrice = getDiscountedPrice(selectedVariant.price, product.discountPercent ?? 0);
     const ok = await addItem({
       variantId: selectedVariant.id,
       productId: product.id,
@@ -133,7 +135,7 @@ function ProductDetailContent() {
       productSlug: product.slug,
       variantName: addedVariantName,
       sku: selectedVariant.sku,
-      price: Number(selectedVariant.price),
+      price: unitPrice,
       stock: selectedVariant.stock,
       image: selectedVariant.ImageUrl?.trim() || product.images.find(Boolean) || null,
       quantity: addedQuantity,
@@ -146,7 +148,7 @@ function ProductDetailContent() {
   return (
     <div className="bg-zinc-50">
 
-      <main className="mx-auto max-w-6xl px-6 py-8">
+      <main className="mx-auto max-w-6xl px-6 pb-24 pt-8 sm:pb-8">
         <Link
           href="/products"
           className="inline-flex items-center gap-1.5 text-sm font-medium text-zinc-600 hover:text-zinc-900"
@@ -269,9 +271,26 @@ function ProductDetailContent() {
                   showValue
                 />
               </div>
-              <p className="mt-3 text-2xl font-bold text-zinc-900">
-                {formatCurrency(selectedVariant?.price ?? product.basePrice)}
-              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-2.5">
+                <p className="text-2xl font-bold text-zinc-900">
+                  {formatCurrency(
+                    getDiscountedPrice(
+                      selectedVariant?.price ?? product.basePrice,
+                      product.discountPercent ?? 0,
+                    ),
+                  )}
+                </p>
+                {(product.discountPercent ?? 0) > 0 && (
+                  <>
+                    <span className="text-base text-zinc-400 line-through">
+                      {formatCurrency(selectedVariant?.price ?? product.basePrice)}
+                    </span>
+                    <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 dark:bg-red-950/60 dark:text-red-300">
+                      -{product.discountPercent}% OFF
+                    </span>
+                  </>
+                )}
+              </div>
 
               <p className="mt-4 text-sm leading-6 text-zinc-600">{product.description}</p>
 
@@ -315,26 +334,22 @@ function ProductDetailContent() {
                 {selectedVariant && (
                   <div className="mt-4 flex items-center gap-3 text-sm">
                     <span className="text-zinc-500">SKU: {selectedVariant.sku}</span>
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                        maxStock > 5
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : maxStock > 0
+                    {maxStock <= 5 && (
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                          maxStock > 0
                             ? 'bg-amber-50 text-amber-700'
                             : 'bg-red-50 text-red-700'
-                      }`}
-                    >
-                      {maxStock > 5
-                        ? `In Stock (${maxStock} available)`
-                        : maxStock > 0
-                          ? `Low Stock (${maxStock} left)`
-                          : 'Out of Stock'}
-                    </span>
+                        }`}
+                      >
+                        {maxStock > 0 ? 'Low Stock' : 'Out of Stock'}
+                      </span>
+                    )}
                   </div>
                 )}
               </div>
 
-              <div className="mt-6 flex items-center gap-4">
+              <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-zinc-200 bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_12px_rgba(0,0,0,0.06)] sm:static sm:mt-6 sm:gap-4 sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">
                 <QuantityStepper
                   value={quantity}
                   min={1}

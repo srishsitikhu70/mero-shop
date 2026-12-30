@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   ShoppingCart,
+  Ticket,
   User,
   UserPlus,
   X,
@@ -65,6 +66,7 @@ export function CustomerHeader() {
     ...(user
       ? [
           { href: '/orders', label: 'Orders', active: pathname?.startsWith('/orders') },
+          { href: '/vouchers', label: 'Vouchers', active: pathname?.startsWith('/vouchers') },
           { href: '/account', label: 'Account', active: pathname?.startsWith('/account') },
         ]
       : []),
@@ -103,10 +105,6 @@ export function CustomerHeader() {
         </div>
 
         <div className="flex shrink-0 items-center gap-3">
-          <div className="hidden sm:block">
-            <ThemeSwitcher scope="storefront" />
-          </div>
-
           <Link
             href="/cart"
             aria-label="Shopping cart"
@@ -155,7 +153,7 @@ export function CustomerHeader() {
             {menuOpen && (
               <div
                 role="menu"
-                className="absolute right-0 mt-2 w-56 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 py-1.5 shadow-xl"
+                className="animate-menu-in absolute right-0 mt-2 w-60 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 py-1.5 shadow-xl"
               >
                 {user ? (
                   <>
@@ -184,6 +182,16 @@ export function CustomerHeader() {
                     >
                       <ShoppingBag className="h-4 w-4 text-zinc-500" />
                       My Orders
+                    </Link>
+
+                    <Link
+                      href="/vouchers"
+                      role="menuitem"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-2.5 px-3.5 py-2 text-sm text-zinc-200 transition-colors hover:bg-zinc-900"
+                    >
+                      <Ticket className="h-4 w-4 text-zinc-500" />
+                      My Vouchers
                     </Link>
 
                     {user.role !== 'CUSTOMER' && (
@@ -235,6 +243,14 @@ export function CustomerHeader() {
                     </Link>
                   </>
                 )}
+
+                <div className="my-1.5 border-t border-zinc-800" />
+                <div className="px-3 py-1.5">
+                  <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+                    Theme
+                  </p>
+                  <ThemeSwitcher scope="storefront" variant="dark" />
+                </div>
               </div>
             )}
           </div>
@@ -257,7 +273,7 @@ export function CustomerHeader() {
       {mobileNavOpen && (
         <nav
           aria-label="Mobile navigation"
-          className="border-t border-zinc-800 bg-zinc-950 px-4 pb-4 pt-3 sm:hidden"
+          className="animate-menu-in border-t border-zinc-800 bg-zinc-950 px-4 pb-4 pt-3 sm:hidden"
         >
           <div className="flex flex-col gap-1 text-sm font-medium">
             {navItems.map(({ href, label, active }) => (
@@ -277,9 +293,11 @@ export function CustomerHeader() {
             ))}
           </div>
 
-          <div className="mt-3 flex items-center justify-between border-t border-zinc-800 pt-3">
-            <span className="px-3 text-xs font-medium text-zinc-400">Theme</span>
-            <ThemeSwitcher scope="storefront" />
+          <div className="mt-3 space-y-1.5 border-t border-zinc-800 px-3 pt-3">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+              Theme
+            </span>
+            <ThemeSwitcher scope="storefront" variant="dark" />
           </div>
         </nav>
       )}

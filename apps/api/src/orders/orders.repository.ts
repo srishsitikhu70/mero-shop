@@ -69,6 +69,8 @@ export class OrdersRepository {
       paymentStatus: PaymentStatus;
       orderStatus: OrderStatus;
       subtotal: string;
+      discountAmount?: string;
+      voucherCode?: string | null;
       shippingFee: string;
       total: string;
       shippingAddress: Prisma.InputJsonValue;
@@ -91,6 +93,8 @@ export class OrdersRepository {
         paymentStatus: data.paymentStatus,
         orderStatus: data.orderStatus,
         subtotal: data.subtotal,
+        discountAmount: data.discountAmount ?? '0.00',
+        voucherCode: data.voucherCode ?? null,
         shippingFee: data.shippingFee,
         total: data.total,
         shippingAddress: data.shippingAddress,
@@ -109,6 +113,13 @@ export class OrdersRepository {
     const client = tx ?? this.prisma;
     return client.order.findUnique({
       where: { id: orderId },
+      include: { items: true },
+    });
+  }
+
+  findOrderByOrderNumber(orderNumber: string) {
+    return this.prisma.order.findUnique({
+      where: { orderNumber },
       include: { items: true },
     });
   }

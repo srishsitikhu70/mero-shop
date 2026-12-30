@@ -5,6 +5,7 @@ import {
   Param,
   ParseIntPipe,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
@@ -40,6 +41,14 @@ export class OrdersController {
   @UseGuards(SessionAuthGuard)
   listMyOrders(@CurrentUser() user: AuthenticatedUser) {
     return this.ordersService.listMyOrders(user.sub);
+  }
+
+  @Get('track')
+  trackOrder(
+    @Query('orderNumber') orderNumber: string,
+    @Query('phone') phone: string,
+  ) {
+    return this.ordersService.trackGuestOrder(orderNumber, phone);
   }
 
   @Get(':id')

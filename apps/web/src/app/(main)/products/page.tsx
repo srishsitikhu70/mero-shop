@@ -1,10 +1,18 @@
 'use client';
 
 import Image from 'next/image';
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { FolderTree, Loader2, Search, SlidersHorizontal, X } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  FolderTree,
+  Loader2,
+  Search,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
 import { Loader } from '@/components/Loader';
 import { ProductCard } from '@/components/ProductCard';
 import { StarRating } from '@/components/StarRating';
@@ -23,6 +31,23 @@ import {
 
 const VALID_SORTS: ProductSort[] = ['newest', 'price_asc', 'price_desc'];
 
+function getPageItems(current: number, total: number): Array<number | 'ellipsis'> {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  const items: Array<number | 'ellipsis'> = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+
+  if (start > 2) items.push('ellipsis');
+  for (let i = start; i <= end; i += 1) {
+    items.push(i);
+  }
+  if (end < total - 1) items.push('ellipsis');
+  items.push(total);
+  return items;
+}
+
 function normalizeSort(raw: string | null): ProductSort {
   return raw && VALID_SORTS.includes(raw as ProductSort) ? (raw as ProductSort) : 'newest';
 }
@@ -32,6 +57,12 @@ function CatalogContent() {
   const router = useRouter();
 
   const category = searchParams.get('category') ?? '';
+  const selectedCategories = category
+    ? category
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
   const urlSearch = searchParams.get('search') ?? '';
   const sort = normalizeSort(searchParams.get('sort'));
   const minPrice = searchParams.get('minPrice') ?? '';
@@ -43,7 +74,37 @@ function CatalogContent() {
   const [searchInput, setSearchInput] = useState(urlSearch);
 
   const [filterOpen, setFilterOpen] = useState(false);
-  const [draftCategory, setDraftCategory] = useState(category);
+  const [pageMenuOpen, setPageMenuOpen] = useState(false);
+  const [pageJumpInput, setPageJumpInput] = useState('');
+  const paginationRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!filterOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [filterOpen]);
+
+  useEffect(() => {
+    if (!pageMenuOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (paginationRef.current && !paginationRef.current.contains(e.target as Node)) {
+        setPageMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPageMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [pageMenuOpen]);
+  const [draftCategories, setDraftCategories] = useState<string[]>(selectedCategories);
   const [draftMinPrice, setDraftMinPrice] = useState(minPrice);
   const [draftMaxPrice, setDraftMaxPrice] = useState(maxPrice);
   const [draftMinRating, setDraftMinRating] = useState(minRating);
@@ -98,11 +159,12 @@ function CatalogContent() {
   const categories = categoriesQuery.data ?? [];
   const products = productsQuery.data?.items ?? [];
   const totalPages = productsQuery.data?.totalPages ?? 1;
+  const maxProductPrice = productsQuery.data?.maxProductPrice ?? 0;
   const total = productsQuery.data?.total ?? 0;
   const loading = productsQuery.isLoading;
 
   const activeFilterCount =
-    (category ? 1 : 0) +
+    selectedCategories.length +
     (minPrice !== '' ? 1 : 0) +
     (maxPrice !== '' ? 1 : 0) +
     (minRating !== '' ? 1 : 0);
@@ -160,16 +222,22 @@ function CatalogContent() {
   }, [filterOpen]);
 
   function openFilterDrawer() {
-    setDraftCategory(category);
+    setDraftCategories(selectedCategories);
     setDraftMinPrice(minPrice);
     setDraftMaxPrice(maxPrice);
     setDraftMinRating(minRating);
     setFilterOpen(true);
   }
 
+  function toggleDraftCategory(slug: string) {
+    setDraftCategories((prev) =>
+      prev.includes(slug) ? prev.filter((item) => item !== slug) : [...prev, slug],
+    );
+  }
+
   function applyFilters() {
     updateParams({
-      category: draftCategory,
+      category: draftCategories.join(','),
       minPrice: draftMinPrice.trim(),
       maxPrice: draftMaxPrice.trim(),
       minRating: draftMinRating,
@@ -180,7 +248,7 @@ function CatalogContent() {
 
   function clearAllFilters() {
     setSearchInput('');
-    setDraftCategory('');
+    setDraftCategories([]);
     setDraftMinPrice('');
     setDraftMaxPrice('');
     setDraftMinRating('');
@@ -264,19 +332,24 @@ function CatalogContent() {
           {activeFilterCount > 0 && (
             <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-zinc-100 pt-4 text-xs">
               <span className="font-medium text-zinc-500">Active filters:</span>
-              {category && (
-                <Badge variant="secondary" className="gap-1">
-                  Category: {categories.find((c) => c.slug === category)?.name ?? category}
+              {selectedCategories.map((slug) => (
+                <Badge key={slug} variant="secondary" className="gap-1">
+                  Category: {categories.find((c) => c.slug === slug)?.name ?? slug}
                   <button
                     type="button"
-                    aria-label="Clear category filter"
-                    onClick={() => updateParams({ category: '', page: 1 })}
+                    aria-label={`Remove ${slug} filter`}
+                    onClick={() =>
+                      updateParams({
+                        category: selectedCategories.filter((s) => s !== slug).join(','),
+                        page: 1,
+                      })
+                    }
                     className="ml-0.5 rounded-full hover:text-zinc-900"
                   >
                     <X className="h-3 w-3" />
                   </button>
                 </Badge>
-              )}
+              ))}
               {minPrice && (
                 <Badge variant="secondary" className="gap-1">
                   Min: Rs. {minPrice}
@@ -341,27 +414,89 @@ function CatalogContent() {
         )}
 
         {totalPages > 1 && (
-          <div className="mt-10 flex items-center justify-center gap-3">
+          <div ref={paginationRef} className="mt-10 flex items-center justify-center gap-1.5">
             <Button
               type="button"
               variant="outline"
-              size="sm"
+              size="icon"
               disabled={page <= 1}
+              aria-label="Previous page"
               onClick={() => updateParams({ page: page - 1 })}
             >
-              Previous
+              <ChevronLeft className="h-4 w-4" />
             </Button>
-            <span className="text-sm text-zinc-600">
-              Page {page} of {totalPages}
-            </span>
+
+            {getPageItems(page, totalPages).map((item, idx) =>
+              item === 'ellipsis' ? (
+                <div key={`ellipsis-${idx}`} className="relative">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    aria-label="Go to page"
+                    aria-expanded={pageMenuOpen}
+                    onClick={() => {
+                      setPageJumpInput(String(page));
+                      setPageMenuOpen((prev) => !prev);
+                    }}
+                  >
+                    &hellip;
+                  </Button>
+                  {pageMenuOpen && (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const parsed = Number.parseInt(pageJumpInput, 10);
+                        if (!Number.isFinite(parsed)) return;
+                        const target = Math.min(totalPages, Math.max(1, parsed));
+                        setPageMenuOpen(false);
+                        updateParams({ page: target });
+                      }}
+                      className="absolute bottom-full left-1/2 z-20 mb-2 flex -translate-x-1/2 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white p-1.5 shadow-lg dark:border-zinc-700 dark:bg-zinc-900"
+                    >
+                      <Input
+                        type="number"
+                        min={1}
+                        max={totalPages}
+                        autoFocus
+                        aria-label="Page number"
+                        value={pageJumpInput}
+                        onChange={(e) => setPageJumpInput(e.target.value)}
+                        className="h-8 w-16 px-2 text-center text-sm"
+                      />
+                      <Button type="submit" size="sm" className="h-8 px-2.5">
+                        Go
+                      </Button>
+                    </form>
+                  )}
+                </div>
+              ) : (
+                <Button
+                  key={item}
+                  type="button"
+                  variant={item === page ? 'default' : 'outline'}
+                  size="icon"
+                  aria-label={`Page ${item}`}
+                  aria-current={item === page ? 'page' : undefined}
+                  onClick={() => {
+                    setPageMenuOpen(false);
+                    updateParams({ page: item });
+                  }}
+                >
+                  {item}
+                </Button>
+              ),
+            )}
+
             <Button
               type="button"
               variant="outline"
-              size="sm"
+              size="icon"
               disabled={page >= totalPages}
+              aria-label="Next page"
               onClick={() => updateParams({ page: page + 1 })}
             >
-              Next
+              <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
         )}
@@ -371,16 +506,16 @@ function CatalogContent() {
       {filterOpen && (
         <div className="fixed inset-0 z-50 flex justify-end">
           <div
-            className="fixed inset-0 bg-black/40"
+            className="animate-fade-in fixed inset-0 bg-black/40"
             onClick={() => setFilterOpen(false)}
             aria-hidden="true"
           />
           <aside
             role="dialog"
             aria-label="Filter products"
-            className="relative z-10 flex h-full w-full max-w-sm flex-col bg-white shadow-2xl dark:bg-zinc-900"
+            className="animate-drawer-in-right relative z-10 flex h-dvh max-h-dvh w-full max-w-sm flex-col bg-white shadow-2xl dark:bg-zinc-900"
           >
-            <div className="flex items-center justify-between border-b border-zinc-200 px-6 py-4">
+            <div className="flex shrink-0 items-center justify-between border-b border-zinc-200 px-6 py-4">
               <div className="flex items-center gap-2">
                 <SlidersHorizontal className="h-4 w-4 text-zinc-700" />
                 <h2 className="text-base font-semibold text-zinc-900">Filter Products</h2>
@@ -396,7 +531,7 @@ function CatalogContent() {
               </Button>
             </div>
 
-            <div className="flex-1 space-y-6 overflow-y-auto px-6 py-5">
+            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-5">
               {/* Categories */}
               <div>
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
@@ -406,10 +541,9 @@ function CatalogContent() {
                   <label className="flex cursor-pointer items-center justify-between rounded-lg border border-zinc-200 px-3 py-2 text-sm">
                     <span className="flex items-center gap-2.5 font-medium text-zinc-900">
                       <input
-                        type="radio"
-                        name="filter-category"
-                        checked={draftCategory === ''}
-                        onChange={() => setDraftCategory('')}
+                        type="checkbox"
+                        checked={draftCategories.length === 0}
+                        onChange={() => setDraftCategories([])}
                         className="h-4 w-4 accent-zinc-900"
                       />
                       All Categories
@@ -422,10 +556,9 @@ function CatalogContent() {
                     >
                       <span className="flex min-w-0 items-center gap-2.5 font-medium text-zinc-900 dark:text-zinc-100">
                         <input
-                          type="radio"
-                          name="filter-category"
-                          checked={draftCategory === cat.slug}
-                          onChange={() => setDraftCategory(cat.slug)}
+                          type="checkbox"
+                          checked={draftCategories.includes(cat.slug)}
+                          onChange={() => toggleDraftCategory(cat.slug)}
                           className="h-4 w-4 shrink-0 accent-zinc-900"
                         />
                         {cat.imageUrl ? (
@@ -476,7 +609,7 @@ function CatalogContent() {
                       id="filter-max-price"
                       type="number"
                       min={0}
-                      placeholder="Any"
+                      placeholder={maxProductPrice > 0 ? String(Math.ceil(maxProductPrice)) : 'Any'}
                       value={draftMaxPrice}
                       onChange={(e) => setDraftMaxPrice(e.target.value)}
                     />
@@ -486,45 +619,37 @@ function CatalogContent() {
 
               {/* Star Rating */}
               <div>
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                  Minimum Rating
-                </h3>
-                <div className="mt-3 space-y-2">
-                  <label className="flex cursor-pointer items-center justify-between rounded-lg border border-zinc-200 px-3 py-2 text-sm">
-                    <span className="flex items-center gap-2.5 font-medium text-zinc-900">
-                      <input
-                        type="radio"
-                        name="filter-rating"
-                        checked={draftMinRating === ''}
-                        onChange={() => setDraftMinRating('')}
-                        className="h-4 w-4 accent-zinc-900"
-                      />
-                      All Ratings
-                    </span>
-                  </label>
-                  {[4, 3, 2, 1].map((stars) => (
-                    <label
-                      key={stars}
-                      className="flex cursor-pointer items-center justify-between rounded-lg border border-zinc-200 px-3 py-2 text-sm"
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                    Minimum Rating
+                  </h3>
+                  {draftMinRating && (
+                    <button
+                      type="button"
+                      onClick={() => setDraftMinRating('')}
+                      className="text-xs font-medium text-zinc-500 hover:text-zinc-900 hover:underline"
                     >
-                      <span className="flex items-center gap-2.5 font-medium text-zinc-900">
-                        <input
-                          type="radio"
-                          name="filter-rating"
-                          checked={draftMinRating === String(stars)}
-                          onChange={() => setDraftMinRating(String(stars))}
-                          className="h-4 w-4 accent-zinc-900"
-                        />
-                        <StarRating value={stars} size="sm" />
-                        <span>&amp; up</span>
-                      </span>
-                    </label>
-                  ))}
+                      Clear
+                    </button>
+                  )}
+                </div>
+                <div className="mt-3 flex items-center justify-between rounded-lg border border-zinc-200 px-3 py-2.5">
+                  <StarRating
+                    value={draftMinRating ? Number(draftMinRating) : 0}
+                    size="lg"
+                    interactive
+                    onChange={(stars) =>
+                      setDraftMinRating(draftMinRating === String(stars) ? '' : String(stars))
+                    }
+                  />
+                  <span className="text-xs font-medium text-zinc-600">
+                    {draftMinRating ? `${draftMinRating}★ & up` : 'Any rating'}
+                  </span>
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-3 border-t border-zinc-200 px-6 py-4">
+            <div className="flex shrink-0 items-center gap-3 border-t border-zinc-200 px-6 py-4">
               <Button
                 type="button"
                 variant="outline"

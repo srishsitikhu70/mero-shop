@@ -29,12 +29,14 @@ export type AggregateProduct = {
 export type ProductAvgAggregateOutputType = {
   id: number | null
   basePrice: runtime.Decimal | null
+  discountPercent: number | null
   categoryId: number | null
 }
 
 export type ProductSumAggregateOutputType = {
   id: number | null
   basePrice: runtime.Decimal | null
+  discountPercent: number | null
   categoryId: number | null
 }
 
@@ -44,6 +46,7 @@ export type ProductMinAggregateOutputType = {
   slug: string | null
   description: string | null
   basePrice: runtime.Decimal | null
+  discountPercent: number | null
   isActive: boolean | null
   isFeatured: boolean | null
   isFlashSale: boolean | null
@@ -59,6 +62,7 @@ export type ProductMaxAggregateOutputType = {
   slug: string | null
   description: string | null
   basePrice: runtime.Decimal | null
+  discountPercent: number | null
   isActive: boolean | null
   isFeatured: boolean | null
   isFlashSale: boolean | null
@@ -74,6 +78,7 @@ export type ProductCountAggregateOutputType = {
   slug: number
   description: number
   basePrice: number
+  discountPercent: number
   images: number
   isActive: number
   isFeatured: number
@@ -89,12 +94,14 @@ export type ProductCountAggregateOutputType = {
 export type ProductAvgAggregateInputType = {
   id?: true
   basePrice?: true
+  discountPercent?: true
   categoryId?: true
 }
 
 export type ProductSumAggregateInputType = {
   id?: true
   basePrice?: true
+  discountPercent?: true
   categoryId?: true
 }
 
@@ -104,6 +111,7 @@ export type ProductMinAggregateInputType = {
   slug?: true
   description?: true
   basePrice?: true
+  discountPercent?: true
   isActive?: true
   isFeatured?: true
   isFlashSale?: true
@@ -119,6 +127,7 @@ export type ProductMaxAggregateInputType = {
   slug?: true
   description?: true
   basePrice?: true
+  discountPercent?: true
   isActive?: true
   isFeatured?: true
   isFlashSale?: true
@@ -134,6 +143,7 @@ export type ProductCountAggregateInputType = {
   slug?: true
   description?: true
   basePrice?: true
+  discountPercent?: true
   images?: true
   isActive?: true
   isFeatured?: true
@@ -237,6 +247,7 @@ export type ProductGroupByOutputType = {
   slug: string
   description: string
   basePrice: runtime.Decimal
+  discountPercent: number
   images: string[]
   isActive: boolean
   isFeatured: boolean
@@ -276,6 +287,7 @@ export type ProductWhereInput = {
   slug?: Prisma.StringFilter<"Product"> | string
   description?: Prisma.StringFilter<"Product"> | string
   basePrice?: Prisma.DecimalFilter<"Product"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: Prisma.IntFilter<"Product"> | number
   images?: Prisma.StringNullableListFilter<"Product">
   isActive?: Prisma.BoolFilter<"Product"> | boolean
   isFeatured?: Prisma.BoolFilter<"Product"> | boolean
@@ -295,6 +307,7 @@ export type ProductOrderByWithRelationInput = {
   slug?: Prisma.SortOrder
   description?: Prisma.SortOrder
   basePrice?: Prisma.SortOrder
+  discountPercent?: Prisma.SortOrder
   images?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
   isFeatured?: Prisma.SortOrder
@@ -317,6 +330,7 @@ export type ProductWhereUniqueInput = Prisma.AtLeast<{
   name?: Prisma.StringFilter<"Product"> | string
   description?: Prisma.StringFilter<"Product"> | string
   basePrice?: Prisma.DecimalFilter<"Product"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: Prisma.IntFilter<"Product"> | number
   images?: Prisma.StringNullableListFilter<"Product">
   isActive?: Prisma.BoolFilter<"Product"> | boolean
   isFeatured?: Prisma.BoolFilter<"Product"> | boolean
@@ -336,6 +350,7 @@ export type ProductOrderByWithAggregationInput = {
   slug?: Prisma.SortOrder
   description?: Prisma.SortOrder
   basePrice?: Prisma.SortOrder
+  discountPercent?: Prisma.SortOrder
   images?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
   isFeatured?: Prisma.SortOrder
@@ -360,6 +375,7 @@ export type ProductScalarWhereWithAggregatesInput = {
   slug?: Prisma.StringWithAggregatesFilter<"Product"> | string
   description?: Prisma.StringWithAggregatesFilter<"Product"> | string
   basePrice?: Prisma.DecimalWithAggregatesFilter<"Product"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: Prisma.IntWithAggregatesFilter<"Product"> | number
   images?: Prisma.StringNullableListFilter<"Product">
   isActive?: Prisma.BoolWithAggregatesFilter<"Product"> | boolean
   isFeatured?: Prisma.BoolWithAggregatesFilter<"Product"> | boolean
@@ -375,6 +391,7 @@ export type ProductCreateInput = {
   slug: string
   description: string
   basePrice: runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: number
   images?: Prisma.ProductCreateimagesInput | string[]
   isActive?: boolean
   isFeatured?: boolean
@@ -393,6 +410,7 @@ export type ProductUncheckedCreateInput = {
   slug: string
   description: string
   basePrice: runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: number
   images?: Prisma.ProductCreateimagesInput | string[]
   isActive?: boolean
   isFeatured?: boolean
@@ -410,6 +428,7 @@ export type ProductUpdateInput = {
   slug?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.StringFieldUpdateOperationsInput | string
   basePrice?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: Prisma.IntFieldUpdateOperationsInput | number
   images?: Prisma.ProductUpdateimagesInput | string[]
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -428,6 +447,7 @@ export type ProductUncheckedUpdateInput = {
   slug?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.StringFieldUpdateOperationsInput | string
   basePrice?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: Prisma.IntFieldUpdateOperationsInput | number
   images?: Prisma.ProductUpdateimagesInput | string[]
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -446,6 +466,7 @@ export type ProductCreateManyInput = {
   slug: string
   description: string
   basePrice: runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: number
   images?: Prisma.ProductCreateimagesInput | string[]
   isActive?: boolean
   isFeatured?: boolean
@@ -461,6 +482,7 @@ export type ProductUpdateManyMutationInput = {
   slug?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.StringFieldUpdateOperationsInput | string
   basePrice?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: Prisma.IntFieldUpdateOperationsInput | number
   images?: Prisma.ProductUpdateimagesInput | string[]
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -476,6 +498,7 @@ export type ProductUncheckedUpdateManyInput = {
   slug?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.StringFieldUpdateOperationsInput | string
   basePrice?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: Prisma.IntFieldUpdateOperationsInput | number
   images?: Prisma.ProductUpdateimagesInput | string[]
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -510,6 +533,7 @@ export type ProductCountOrderByAggregateInput = {
   slug?: Prisma.SortOrder
   description?: Prisma.SortOrder
   basePrice?: Prisma.SortOrder
+  discountPercent?: Prisma.SortOrder
   images?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
   isFeatured?: Prisma.SortOrder
@@ -523,6 +547,7 @@ export type ProductCountOrderByAggregateInput = {
 export type ProductAvgOrderByAggregateInput = {
   id?: Prisma.SortOrder
   basePrice?: Prisma.SortOrder
+  discountPercent?: Prisma.SortOrder
   categoryId?: Prisma.SortOrder
 }
 
@@ -532,6 +557,7 @@ export type ProductMaxOrderByAggregateInput = {
   slug?: Prisma.SortOrder
   description?: Prisma.SortOrder
   basePrice?: Prisma.SortOrder
+  discountPercent?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
   isFeatured?: Prisma.SortOrder
   isFlashSale?: Prisma.SortOrder
@@ -547,6 +573,7 @@ export type ProductMinOrderByAggregateInput = {
   slug?: Prisma.SortOrder
   description?: Prisma.SortOrder
   basePrice?: Prisma.SortOrder
+  discountPercent?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
   isFeatured?: Prisma.SortOrder
   isFlashSale?: Prisma.SortOrder
@@ -559,6 +586,7 @@ export type ProductMinOrderByAggregateInput = {
 export type ProductSumOrderByAggregateInput = {
   id?: Prisma.SortOrder
   basePrice?: Prisma.SortOrder
+  discountPercent?: Prisma.SortOrder
   categoryId?: Prisma.SortOrder
 }
 
@@ -663,6 +691,7 @@ export type ProductCreateWithoutCategoryInput = {
   slug: string
   description: string
   basePrice: runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: number
   images?: Prisma.ProductCreateimagesInput | string[]
   isActive?: boolean
   isFeatured?: boolean
@@ -680,6 +709,7 @@ export type ProductUncheckedCreateWithoutCategoryInput = {
   slug: string
   description: string
   basePrice: runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: number
   images?: Prisma.ProductCreateimagesInput | string[]
   isActive?: boolean
   isFeatured?: boolean
@@ -726,6 +756,7 @@ export type ProductScalarWhereInput = {
   slug?: Prisma.StringFilter<"Product"> | string
   description?: Prisma.StringFilter<"Product"> | string
   basePrice?: Prisma.DecimalFilter<"Product"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: Prisma.IntFilter<"Product"> | number
   images?: Prisma.StringNullableListFilter<"Product">
   isActive?: Prisma.BoolFilter<"Product"> | boolean
   isFeatured?: Prisma.BoolFilter<"Product"> | boolean
@@ -741,6 +772,7 @@ export type ProductCreateWithoutVariantsInput = {
   slug: string
   description: string
   basePrice: runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: number
   images?: Prisma.ProductCreateimagesInput | string[]
   isActive?: boolean
   isFeatured?: boolean
@@ -758,6 +790,7 @@ export type ProductUncheckedCreateWithoutVariantsInput = {
   slug: string
   description: string
   basePrice: runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: number
   images?: Prisma.ProductCreateimagesInput | string[]
   isActive?: boolean
   isFeatured?: boolean
@@ -790,6 +823,7 @@ export type ProductUpdateWithoutVariantsInput = {
   slug?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.StringFieldUpdateOperationsInput | string
   basePrice?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: Prisma.IntFieldUpdateOperationsInput | number
   images?: Prisma.ProductUpdateimagesInput | string[]
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -807,6 +841,7 @@ export type ProductUncheckedUpdateWithoutVariantsInput = {
   slug?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.StringFieldUpdateOperationsInput | string
   basePrice?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: Prisma.IntFieldUpdateOperationsInput | number
   images?: Prisma.ProductUpdateimagesInput | string[]
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -823,6 +858,7 @@ export type ProductCreateWithoutReviewsInput = {
   slug: string
   description: string
   basePrice: runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: number
   images?: Prisma.ProductCreateimagesInput | string[]
   isActive?: boolean
   isFeatured?: boolean
@@ -840,6 +876,7 @@ export type ProductUncheckedCreateWithoutReviewsInput = {
   slug: string
   description: string
   basePrice: runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: number
   images?: Prisma.ProductCreateimagesInput | string[]
   isActive?: boolean
   isFeatured?: boolean
@@ -872,6 +909,7 @@ export type ProductUpdateWithoutReviewsInput = {
   slug?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.StringFieldUpdateOperationsInput | string
   basePrice?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: Prisma.IntFieldUpdateOperationsInput | number
   images?: Prisma.ProductUpdateimagesInput | string[]
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -889,6 +927,7 @@ export type ProductUncheckedUpdateWithoutReviewsInput = {
   slug?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.StringFieldUpdateOperationsInput | string
   basePrice?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: Prisma.IntFieldUpdateOperationsInput | number
   images?: Prisma.ProductUpdateimagesInput | string[]
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -906,6 +945,7 @@ export type ProductCreateManyCategoryInput = {
   slug: string
   description: string
   basePrice: runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: number
   images?: Prisma.ProductCreateimagesInput | string[]
   isActive?: boolean
   isFeatured?: boolean
@@ -920,6 +960,7 @@ export type ProductUpdateWithoutCategoryInput = {
   slug?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.StringFieldUpdateOperationsInput | string
   basePrice?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: Prisma.IntFieldUpdateOperationsInput | number
   images?: Prisma.ProductUpdateimagesInput | string[]
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -937,6 +978,7 @@ export type ProductUncheckedUpdateWithoutCategoryInput = {
   slug?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.StringFieldUpdateOperationsInput | string
   basePrice?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: Prisma.IntFieldUpdateOperationsInput | number
   images?: Prisma.ProductUpdateimagesInput | string[]
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -954,6 +996,7 @@ export type ProductUncheckedUpdateManyWithoutCategoryInput = {
   slug?: Prisma.StringFieldUpdateOperationsInput | string
   description?: Prisma.StringFieldUpdateOperationsInput | string
   basePrice?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountPercent?: Prisma.IntFieldUpdateOperationsInput | number
   images?: Prisma.ProductUpdateimagesInput | string[]
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1009,6 +1052,7 @@ export type ProductSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   slug?: boolean
   description?: boolean
   basePrice?: boolean
+  discountPercent?: boolean
   images?: boolean
   isActive?: boolean
   isFeatured?: boolean
@@ -1029,6 +1073,7 @@ export type ProductSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   slug?: boolean
   description?: boolean
   basePrice?: boolean
+  discountPercent?: boolean
   images?: boolean
   isActive?: boolean
   isFeatured?: boolean
@@ -1046,6 +1091,7 @@ export type ProductSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   slug?: boolean
   description?: boolean
   basePrice?: boolean
+  discountPercent?: boolean
   images?: boolean
   isActive?: boolean
   isFeatured?: boolean
@@ -1063,6 +1109,7 @@ export type ProductSelectScalar = {
   slug?: boolean
   description?: boolean
   basePrice?: boolean
+  discountPercent?: boolean
   images?: boolean
   isActive?: boolean
   isFeatured?: boolean
@@ -1073,7 +1120,7 @@ export type ProductSelectScalar = {
   updatedAt?: boolean
 }
 
-export type ProductOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "slug" | "description" | "basePrice" | "images" | "isActive" | "isFeatured" | "isFlashSale" | "flashSaleEndsAt" | "categoryId" | "createdAt" | "updatedAt", ExtArgs["result"]["product"]>
+export type ProductOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "slug" | "description" | "basePrice" | "discountPercent" | "images" | "isActive" | "isFeatured" | "isFlashSale" | "flashSaleEndsAt" | "categoryId" | "createdAt" | "updatedAt", ExtArgs["result"]["product"]>
 export type ProductInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   category?: boolean | Prisma.CategoryDefaultArgs<ExtArgs>
   variants?: boolean | Prisma.Product$variantsArgs<ExtArgs>
@@ -1100,6 +1147,7 @@ export type $ProductPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     slug: string
     description: string
     basePrice: runtime.Decimal
+    discountPercent: number
     images: string[]
     isActive: boolean
     isFeatured: boolean
@@ -1539,6 +1587,7 @@ export interface ProductFieldRefs {
   readonly slug: Prisma.FieldRef<"Product", 'String'>
   readonly description: Prisma.FieldRef<"Product", 'String'>
   readonly basePrice: Prisma.FieldRef<"Product", 'Decimal'>
+  readonly discountPercent: Prisma.FieldRef<"Product", 'Int'>
   readonly images: Prisma.FieldRef<"Product", 'String[]'>
   readonly isActive: Prisma.FieldRef<"Product", 'Boolean'>
   readonly isFeatured: Prisma.FieldRef<"Product", 'Boolean'>

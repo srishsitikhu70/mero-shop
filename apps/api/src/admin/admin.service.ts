@@ -135,8 +135,18 @@ export class AdminService {
   }
 
   async createProduct(dto: CreateAdminProductDto) {
-    const { name, description, basePrice, categoryId, images, isFeatured, isFlashSale, variants, rawSlug } =
-      validateCreateProductDto(dto);
+    const {
+      name,
+      description,
+      basePrice,
+      discountPercent,
+      categoryId,
+      images,
+      isFeatured,
+      isFlashSale,
+      variants,
+      rawSlug,
+    } = validateCreateProductDto(dto);
     const slug = this.makeSlug(rawSlug, 'product');
 
     try {
@@ -145,6 +155,7 @@ export class AdminService {
         slug,
         description,
         basePrice,
+        discountPercent,
         categoryId,
         images,
         isActive: true,

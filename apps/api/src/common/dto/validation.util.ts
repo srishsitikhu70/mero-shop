@@ -104,3 +104,14 @@ export function parseStock(raw: unknown): number {
   }
   return num;
 }
+
+export function parseDiscountPercent(raw: unknown): number {
+  if (raw === undefined || raw === null || raw === '') {
+    return 0;
+  }
+  const num = Number(raw);
+  if (!Number.isInteger(num) || num < 0 || num > 90) {
+    throw new BadRequestException('Discount percent must be a whole number between 0 and 90');
+  }
+  return num;
+}

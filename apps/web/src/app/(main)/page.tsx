@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRight,
@@ -43,6 +43,10 @@ export default function HomePage() {
   const { storeName, storeDescription } = useStoreSettings();
   const [slideIndex, setSlideIndex] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState<number>(0);
+  const [dragOffsetPx, setDragOffsetPx] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const dragStartXRef = useRef<number | null>(null);
+  const didDragRef = useRef(false);
 
   const featuredQuery = useQuery({
     queryKey: ['products', { featured: true, limit: 6 }],
@@ -96,12 +100,43 @@ export default function HomePage() {
   }, [earliestFlashSaleEndMs, refetchFlashSales]);
 
   useEffect(() => {
-    if (featuredProducts.length <= 1) return;
+    if (featuredProducts.length <= 1 || isDragging) return;
     const timer = setInterval(() => {
       setSlideIndex((prev) => (prev + 1) % featuredProducts.length);
     }, 4500);
     return () => clearInterval(timer);
-  }, [featuredProducts.length]);
+  }, [featuredProducts.length, isDragging]);
+
+  const handleCarouselPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (featuredProducts.length <= 1) return;
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    dragStartXRef.current = e.clientX;
+    didDragRef.current = false;
+    setIsDragging(true);
+    setDragOffsetPx(0);
+  };
+
+  const handleCarouselPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDragging || dragStartXRef.current === null) return;
+    const delta = e.clientX - dragStartXRef.current;
+    if (Math.abs(delta) > 6) {
+      didDragRef.current = true;
+    }
+    setDragOffsetPx(delta);
+  };
+
+  const finishCarouselDrag = () => {
+    if (!isDragging) return;
+    const threshold = 60;
+    if (dragOffsetPx <= -threshold) {
+      setSlideIndex((prev) => (prev + 1) % featuredProducts.length);
+    } else if (dragOffsetPx >= threshold) {
+      setSlideIndex((prev) => (prev - 1 + featuredProducts.length) % featuredProducts.length);
+    }
+    dragStartXRef.current = null;
+    setIsDragging(false);
+    setDragOffsetPx(0);
+  };
 
   const activeSlideIndex =
     featuredProducts.length > 0 ? slideIndex % featuredProducts.length : 0;
@@ -113,10 +148,34 @@ export default function HomePage() {
       <section className="border-b border-zinc-200 bg-white text-zinc-900">
         <div className="relative mx-auto max-w-6xl px-6 py-10">
           {featuredProducts.length > 0 ? (
-            <div className="overflow-hidden">
+            <div
+              onPointerDown={handleCarouselPointerDown}
+              onPointerMove={handleCarouselPointerMove}
+              onPointerUp={finishCarouselDrag}
+              onPointerCancel={finishCarouselDrag}
+              onPointerLeave={finishCarouselDrag}
+              onClickCapture={(e) => {
+                if (didDragRef.current) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  didDragRef.current = false;
+                }
+              }}
+              className={`overflow-hidden select-none touch-pan-y ${
+                featuredProducts.length > 1
+                  ? isDragging
+                    ? 'cursor-grabbing'
+                    : 'cursor-grab'
+                  : ''
+              }`}
+            >
               <div
-                className="flex transition-transform duration-700 ease-in-out"
-                style={{ transform: `translateX(-${activeSlideIndex * 100}%)` }}
+                className={`flex ${
+                  isDragging ? '' : 'transition-transform duration-500 ease-out'
+                }`}
+                style={{
+                  transform: `translateX(calc(-${activeSlideIndex * 100}% + ${dragOffsetPx}px))`,
+                }}
               >
                 {featuredProducts.map((featuredItem) => (
                   <div
@@ -139,6 +198,7 @@ export default function HomePage() {
                         </span>
                         <Link
                           href={`/products/${featuredItem.slug}`}
+                          draggable={false}
                           className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
                         >
                           Shop Featured
@@ -147,7 +207,7 @@ export default function HomePage() {
                       </div>
                     </div>
 
-                    <div className="relative mx-auto aspect-[16/10] w-full max-w-md overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100">
+                    <div className="relative aspect-[16/10] w-full max-w-md overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100 md:ml-auto">
                       <Image
                         src={
                           featuredItem.images.find((url) => url.trim().length > 0) ??
@@ -155,6 +215,7 @@ export default function HomePage() {
                         }
                         alt={featuredItem.name}
                         fill
+                        draggable={false}
                         sizes="(max-width: 768px) 100vw, 448px"
                         className="object-cover"
                       />
@@ -193,7 +254,9 @@ export default function HomePage() {
                     onClick={() => setSlideIndex(idx)}
                     aria-label={`Go to featured slide ${idx + 1}`}
                     className={`h-2 rounded-full transition-all ${
-                      idx === activeSlideIndex ? 'w-6 bg-zinc-900' : 'w-2 bg-zinc-300'
+                      idx === activeSlideIndex
+                        ? 'w-6 bg-zinc-900 dark:!bg-zinc-100'
+                        : 'w-2 bg-zinc-300 dark:!bg-zinc-600'
                     }`}
                   />
                 ))}
@@ -277,8 +340,8 @@ export default function HomePage() {
       )}
 
       <section className="mt-10 border-y border-zinc-200 bg-white">
-        <div className="mx-auto max-w-6xl px-6 py-14">
-          <div className="max-w-2xl">
+        <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 px-6 py-14 md:grid-cols-2">
+          <div>
             <h1 className="text-4xl font-bold tracking-tight text-zinc-900 sm:text-5xl">
               Everyday essentials, delivered to your door.
             </h1>
@@ -301,6 +364,16 @@ export default function HomePage() {
                 Ask about products
               </Link>
             </div>
+          </div>
+
+          <div className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100">
+            <Image
+              src="https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1200&q=80"
+              alt={`${storeName} curated everyday essentials`}
+              fill
+              sizes="(max-width: 768px) 100vw, 540px"
+              className="object-cover"
+            />
           </div>
         </div>
       </section>

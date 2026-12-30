@@ -13,20 +13,25 @@ interface DialogProps {
 export function Dialog({ open, onOpenChange, children }: DialogProps) {
   React.useEffect(() => {
     if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         onOpenChange(false);
       }
     }
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, [open, onOpenChange]);
 
   if (!open) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[1px]"
+      className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[1px]"
       onClick={() => onOpenChange(false)}
     >
       <div onClick={(e) => e.stopPropagation()} className="flex w-full justify-center">
@@ -45,7 +50,7 @@ export const DialogContent = React.forwardRef<
     role="dialog"
     aria-modal="true"
     className={cn(
-      'relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-6 shadow-xl',
+      'animate-dialog-in relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-6 shadow-xl',
       className,
     )}
     {...props}

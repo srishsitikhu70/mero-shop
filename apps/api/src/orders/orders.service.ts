@@ -8,6 +8,8 @@ import {
 } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client.js';
 import { OrderStatus, PaymentMethod, PaymentStatus } from '../generated/prisma/enums.js';
+import { calculateVoucherDiscount } from '../vouchers/dto/vouchers.dto.js';
+import { VouchersRepository } from '../vouchers/vouchers.repository.js';
 import {
   type CheckoutDto,
   type GuestCheckoutDto,
@@ -33,6 +35,7 @@ interface CheckoutLineItem {
     product: {
       name: string;
       isActive: boolean;
+      discountPercent?: number;
     };
   };
 }
@@ -46,6 +49,7 @@ export class OrdersService {
     private readonly ordersRepository: OrdersRepository,
     private readonly paymentRegistry: PaymentStrategyRegistry,
     @Optional() private readonly payBridgeStrategy?: PayBridgePaymentStrategy,
+    @Optional() private readonly vouchersRepository?: VouchersRepository,
   ) {}
 
   async checkout(userId: number, dto: CheckoutDto) {
@@ -69,6 +73,7 @@ export class OrdersService {
           shippingAddress: addr,
           deliveryNotes: dto?.deliveryNotes,
           paymentMethod: requestedMethod,
+          voucherCode: dto?.voucherCode,
         });
 
         await this.ordersRepository.clearCartItems(tx, cart.id);
@@ -259,6 +264,7 @@ export class OrdersService {
       shippingAddress: ShippingAddressInput;
       deliveryNotes?: string;
       paymentMethod: PaymentMethod;
+      voucherCode?: string;
     },
   ) {
     const paymentStrategy = this.paymentRegistry.getStrategy(params.paymentMethod);
@@ -290,7 +296,9 @@ export class OrdersService {
         );
       }
 
-      const unitPrice = Number(item.variant.price);
+      const rawUnitPrice = Number(item.variant.price);
+      const discountPercent = Math.max(0, Math.min(90, item.variant.product.discountPercent ?? 0));
+      const unitPrice = Number((rawUnitPrice * (1 - discountPercent / 100)).toFixed(2));
       subtotal += unitPrice * item.quantity;
 
       orderItemsData.push({
@@ -303,8 +311,50 @@ export class OrdersService {
       });
     }
 
-    const shippingFee = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : FLAT_SHIPPING_FEE;
-    const total = subtotal + shippingFee;
+    let discountAmount = 0;
+    let appliedVoucherCode: string | null = null;
+    let claimedVoucherId: number | null = null;
+
+    const requestedVoucherCode = params.voucherCode?.trim().toUpperCase();
+    if (requestedVoucherCode) {
+      if (!params.userId || !this.vouchersRepository) {
+        throw new BadRequestException('Please log in to use a voucher');
+      }
+      const userVoucher = await this.vouchersRepository.findUserVoucherByCode(
+        tx,
+        params.userId,
+        requestedVoucherCode,
+      );
+      if (!userVoucher) {
+        throw new BadRequestException('Voucher not found in your collected vouchers');
+      }
+      if (userVoucher.usedAt) {
+        throw new BadRequestException('This voucher has already been used');
+      }
+      if (!userVoucher.voucher.isActive) {
+        throw new BadRequestException('This voucher is no longer active');
+      }
+      if (
+        (userVoucher.expiresAt && userVoucher.expiresAt.getTime() <= Date.now()) ||
+        (userVoucher.voucher.expiresAt &&
+          userVoucher.voucher.expiresAt.getTime() <= Date.now())
+      ) {
+        throw new BadRequestException('This voucher has expired');
+      }
+      if (subtotal < Number(userVoucher.voucher.minOrder)) {
+        throw new BadRequestException(
+          `Minimum order of Rs. ${Number(userVoucher.voucher.minOrder).toFixed(2)} required for this voucher`,
+        );
+      }
+
+      discountAmount = calculateVoucherDiscount(userVoucher.voucher, subtotal);
+      appliedVoucherCode = userVoucher.voucher.code;
+      claimedVoucherId = userVoucher.id;
+    }
+
+    const discountedSubtotal = Math.max(0, subtotal - discountAmount);
+    const shippingFee = discountedSubtotal >= FREE_SHIPPING_THRESHOLD ? 0 : FLAT_SHIPPING_FEE;
+    const total = discountedSubtotal + shippingFee;
     const paymentResult = paymentStrategy.initiate(total);
     const orderNumber = `XC-${Date.now().toString(36).toUpperCase()}-${randomBytes(3)
       .toString('hex')
@@ -312,23 +362,66 @@ export class OrdersService {
 
     const deliveryNotes = validateDeliveryNotes(params.deliveryNotes);
 
-    return this.ordersRepository.createOrder(tx, {
+    const createdOrder = await this.ordersRepository.createOrder(tx, {
       orderNumber,
       userId: params.userId,
       paymentMethod: paymentResult.paymentMethod,
       paymentStatus: paymentResult.paymentStatus,
       orderStatus: OrderStatus.PENDING,
       subtotal: subtotal.toFixed(2),
+      discountAmount: discountAmount.toFixed(2),
+      voucherCode: appliedVoucherCode,
       shippingFee: shippingFee.toFixed(2),
       total: total.toFixed(2),
       shippingAddress: params.shippingAddress as unknown as Prisma.InputJsonValue,
       deliveryNotes,
       items: orderItemsData,
     });
+
+    if (claimedVoucherId && this.vouchersRepository) {
+      await this.vouchersRepository.markUsed(tx, claimedVoucherId, createdOrder.id);
+    }
+
+    return createdOrder;
   }
 
   listMyOrders(userId: number) {
     return this.ordersRepository.findOrdersByUserId(userId);
+  }
+
+  async trackGuestOrder(rawOrderNumber: unknown, rawPhone: unknown) {
+    const orderNumber =
+      typeof rawOrderNumber === 'string' ? rawOrderNumber.trim().toUpperCase() : '';
+    const phoneDigits =
+      typeof rawPhone === 'string' ? rawPhone.replace(/\D/g, '') : '';
+
+    if (!orderNumber) {
+      throw new BadRequestException('Order number is required');
+    }
+    if (phoneDigits.length < 7) {
+      throw new BadRequestException('Enter a valid phone number used for this order');
+    }
+
+    const order = await this.ordersRepository.findOrderByOrderNumber(orderNumber);
+    if (!order) {
+      throw new NotFoundException('No order found with that order number and phone');
+    }
+
+    const storedAddr = order.shippingAddress as { phone?: unknown } | null;
+    const storedDigits =
+      typeof storedAddr?.phone === 'string' ? storedAddr.phone.replace(/\D/g, '') : '';
+
+    const phonesMatch =
+      storedDigits.length > 0 &&
+      (storedDigits === phoneDigits ||
+        storedDigits.endsWith(phoneDigits) ||
+        phoneDigits.endsWith(storedDigits));
+
+    if (!phonesMatch) {
+      throw new NotFoundException('No order found with that order number and phone');
+    }
+
+    return order;
   }
 
   async getMyOrder(userId: number, orderId: number) {

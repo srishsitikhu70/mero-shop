@@ -17,6 +17,7 @@ export interface CheckoutDto {
   shippingAddress?: ShippingAddressInput;
   deliveryNotes?: string;
   paymentMethod?: PaymentMethod;
+  voucherCode?: string;
 }
 
 export interface GuestCheckoutItemDto {
