@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useState } from 'react';
+import { Suspense, useState, useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
@@ -37,6 +37,8 @@ export default function CheckoutPage() {
   );
 }
 
+const emptySubscribe = () => () => {};
+
 function CheckoutContent() {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
@@ -46,7 +48,7 @@ function CheckoutContent() {
   const [selectedAddressOverride, setSelectedAddressOverride] = useState<number | 'new' | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodOption>('COD');
   const [selectedVoucherCode, setSelectedVoucherCode] = useState<string>('');
-  const [nowMs] = useState<number>(() => Date.now());
+  const nowMs = useSyncExternalStore(emptySubscribe, () => Date.now(), () => 0);
   const [guestOrder, setGuestOrder] = useState<Order | null>(null);
   const [error, setError] = useState<string | null>(null);
   const wasCancelled = searchParams.get('cancelled') === '1';
@@ -90,10 +92,14 @@ function CheckoutContent() {
 
   const usableVouchers = (myVouchersQuery.data ?? []).filter((claim) => {
     if (claim.usedAt || !claim.voucher.isActive) return false;
-    if (claim.expiresAt && new Date(claim.expiresAt).getTime() <= nowMs) {
+    if (nowMs > 0 && claim.expiresAt && new Date(claim.expiresAt).getTime() <= nowMs) {
       return false;
     }
-    if (claim.voucher.expiresAt && new Date(claim.voucher.expiresAt).getTime() <= nowMs) {
+    if (
+      nowMs > 0 &&
+      claim.voucher.expiresAt &&
+      new Date(claim.voucher.expiresAt).getTime() <= nowMs
+    ) {
       return false;
     }
     return true;

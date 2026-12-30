@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Ticket } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
@@ -16,10 +16,12 @@ import {
   fetchMyVouchers,
 } from '@/lib/vouchers';
 
+const emptySubscribe = () => () => {};
+
 export default function VouchersPage() {
   const { user, loading: authLoading } = useAuth();
   const queryClient = useQueryClient();
-  const [nowMs] = useState<number>(() => Date.now());
+  const nowMs = useSyncExternalStore(emptySubscribe, () => Date.now(), () => 0);
   const [error, setError] = useState<string | null>(null);
   const [collectingId, setCollectingId] = useState<number | null>(null);
 
@@ -177,8 +179,9 @@ export default function VouchersPage() {
                 <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                   {(mineQuery.data ?? []).map((claim) => {
                     const effectiveExpiry = claim.expiresAt ?? claim.voucher.expiresAt;
-                    const isExpired =
-                      Boolean(effectiveExpiry && new Date(effectiveExpiry).getTime() <= nowMs);
+                    const isExpired = Boolean(
+                      nowMs > 0 && effectiveExpiry && new Date(effectiveExpiry).getTime() <= nowMs,
+                    );
                     return (
                     <div
                       key={claim.id}
