@@ -47,6 +47,7 @@ export default function HomePage() {
   const [isDragging, setIsDragging] = useState(false);
   const dragStartXRef = useRef<number | null>(null);
   const didDragRef = useRef(false);
+  const wheelCooldownRef = useRef(0);
 
   const featuredQuery = useQuery({
     queryKey: ['products', { featured: true, limit: 6 }],
@@ -138,6 +139,19 @@ export default function HomePage() {
     setDragOffsetPx(0);
   };
 
+  const handleCarouselWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (featuredProducts.length <= 1) return;
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || Math.abs(e.deltaX) < 20) return;
+    const now = Date.now();
+    if (now < wheelCooldownRef.current) return;
+    wheelCooldownRef.current = now + 450;
+    if (e.deltaX > 0) {
+      setSlideIndex((prev) => (prev + 1) % featuredProducts.length);
+    } else {
+      setSlideIndex((prev) => (prev - 1 + featuredProducts.length) % featuredProducts.length);
+    }
+  };
+
   const activeSlideIndex =
     featuredProducts.length > 0 ? slideIndex % featuredProducts.length : 0;
   const countdown = formatCountdown(secondsLeft);
@@ -154,6 +168,7 @@ export default function HomePage() {
               onPointerUp={finishCarouselDrag}
               onPointerCancel={finishCarouselDrag}
               onPointerLeave={finishCarouselDrag}
+              onWheel={handleCarouselWheel}
               onClickCapture={(e) => {
                 if (didDragRef.current) {
                   e.preventDefault();

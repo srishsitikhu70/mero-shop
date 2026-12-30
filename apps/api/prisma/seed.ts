@@ -52,6 +52,66 @@ const CATEGORIES = [
     description: 'Minimalist ceramics, desk gear, and lighting for modern spaces.',
     imageUrl: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?w=800&q=80',
   },
+  {
+    name: 'Footwear',
+    slug: 'footwear',
+    description: 'Everyday sneakers, boots, and comfortable walking shoes.',
+    imageUrl: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=800&q=80',
+  },
+  {
+    name: 'Watches',
+    slug: 'watches',
+    description: 'Classic analog, minimalist, and smart timepieces.',
+    imageUrl: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&q=80',
+  },
+  {
+    name: 'Bags & Wallets',
+    slug: 'bags-wallets',
+    description: 'Travel backpacks, leather wallets, totes, and daily carry.',
+    imageUrl: 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?w=800&q=80',
+  },
+  {
+    name: 'Beauty & Care',
+    slug: 'beauty-care',
+    description: 'Skincare, grooming kits, and everyday personal care.',
+    imageUrl: 'https://images.unsplash.com/photo-1596462502278-27bfdc403348?w=800&q=80',
+  },
+  {
+    name: 'Sports & Fitness',
+    slug: 'sports-fitness',
+    description: 'Workout essentials, gym gear, and active recovery tools.',
+    imageUrl: 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=800&q=80',
+  },
+  {
+    name: 'Kitchen & Dining',
+    slug: 'kitchen-dining',
+    description: 'Cookware, coffee gear, mugs, and clean kitchen tools.',
+    imageUrl: 'https://images.unsplash.com/photo-1556911220-bff31c812dba?w=800&q=80',
+  },
+  {
+    name: 'Books & Stationery',
+    slug: 'books-stationery',
+    description: 'Notebooks, desk planners, pens, and curated reads.',
+    imageUrl: 'https://images.unsplash.com/photo-1512820790803-83ca734da794?w=800&q=80',
+  },
+  {
+    name: 'Outdoor & Travel',
+    slug: 'outdoor-travel',
+    description: 'Trekking essentials, bottles, and compact travel gear.',
+    imageUrl: 'https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?w=800&q=80',
+  },
+  {
+    name: 'Jewelry',
+    slug: 'jewelry',
+    description: 'Minimalist rings, chains, bracelets, and everyday pieces.',
+    imageUrl: 'https://images.unsplash.com/photo-1515562141207-7a88fb7ce338?w=800&q=80',
+  },
+  {
+    name: 'Eyewear',
+    slug: 'eyewear',
+    description: 'UV-protected sunglasses and lightweight everyday frames.',
+    imageUrl: 'https://images.unsplash.com/photo-1511499767150-a48a237f0083?w=800&q=80',
+  },
 ];
 
 const PRODUCTS: SeedProductInput[] = [
