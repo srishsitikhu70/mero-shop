@@ -135,7 +135,7 @@ function CatalogContent() {
       'products',
       {
         page,
-        limit: 8,
+        limit: 12,
         category,
         search: urlSearch,
         sort,
@@ -147,7 +147,7 @@ function CatalogContent() {
     queryFn: () =>
       fetchProducts({
         page,
-        limit: 8,
+        limit: 12,
         category: category || undefined,
         search: urlSearch || undefined,
         sort,
